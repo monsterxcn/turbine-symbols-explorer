@@ -1,0 +1,150 @@
+export interface StoryMessage {
+  speaker: 'fable5' | 'ai' | 'chuxia'
+  text: string
+}
+
+export interface StoryChapter {
+  date: string
+  title: string
+  messages: StoryMessage[]
+}
+
+/** 彩蛋页的压缩对话史。后续重要对话应在完成对应功能时同步追加。 */
+export const CREATION_STORY: StoryChapter[] = [
+  {
+    date: '真正的最初',
+    title: 'Fable5 打下地基',
+    messages: [
+      { speaker: 'chuxia', text: '我需要一个无后端、Material 风格、移动端自适应的网站，用来解析联合动力风机的 symbols.xml。先完整实现状态逻辑，其他页面占位。' },
+      { speaker: 'fable5', text: '我研究了培训资料、四个 XML 和旧 Python 解析器，用 Vite、React、TypeScript 与 Canvas 2D 建起第一版：数据源切换与上传、粒子状态图、悬停聚拢、点击锁定、状态详情侧栏和移动端抽屉。' },
+      { speaker: 'fable5', text: '解析时还确认了几个关键规则：NextState=Action 是入口动作，Universal 是通配状态；二级状态机菜单由数据驱动，因此能识别额外的 YawBrake。' },
+      { speaker: 'chuxia', text: '第一版状态逻辑已经很好，但主导航和二级菜单要居中；初始节点要从中央散开并留边；描述需要中文；多条动作一行一条；小屏还要隐藏英文、支持菜单横滑和大画布拖动。' },
+      { speaker: 'chuxia', text: '接下来做故障逻辑：按 AlarmCategory 分类，表格展示名称、中文、等级和复位；点击后显示详情与逐级溯源，并考虑状态、故障、参数之间的跳转。' },
+      { speaker: 'fable5', text: '状态页继续完善居中布局、中文描述、动作与转换展示；同时选择侧边栏作为故障详情方案，并建立 A → D → CI → I → 巴赫曼地址的信号溯源和跨页变量跳转。' },
+    ],
+  },
+  {
+    date: 'Fable5 阶段',
+    title: '从能用到更像一个产品',
+    messages: [
+      { speaker: 'chuxia', text: '指令和表达式里的空格不统一，要做轻量格式化。小屏数据源按钮位置要修正，出向和入向转换英文要一致。' },
+      { speaker: 'chuxia', text: '“故障逻辑”改成“报警逻辑”。四种报警分类要依据培训材料重新命名，列表垂直居中，详情描述双语，状态过滤器做成 chip。' },
+      { speaker: 'chuxia', text: '信号溯源不要重复触发条件。变量名和中文含义要合成可点击控件；太长时省略，悬停自动滚动显示全文。' },
+      { speaker: 'fable5', text: '第一版产品规范由此成形：表达式格式化、报警命名与分类、双语侧栏、状态过滤器徽标、精简溯源结构和长变量名悬停滚动陆续进入项目。' },
+    ],
+  },
+  {
+    date: 'GPT5.6 接棒',
+    title: '重新读懂已有项目',
+    messages: [
+      { speaker: 'chuxia', text: '这是个 AI 创建的网站。Fable5 的训练资料和对话都在 training 里，先理解项目，告诉我它是怎么一步步变化的。' },
+      { speaker: 'ai', text: '我先读资料、XML、旧解析器和对话记录。它不是普通展示站，而是要把风机程序表变成检修人员真正能读懂的交互工具。' },
+    ],
+  },
+  {
+    date: 'GPT5.6 接棒',
+    title: '状态逻辑继续适配移动端',
+    messages: [
+      { speaker: 'chuxia', text: '侧边栏除了关闭按钮，点击左侧空白也应该收起。' },
+      { speaker: 'ai', text: '补上统一遮罩关闭交互，让状态和报警侧边栏都能点击空白区域收起。' },
+      { speaker: 'chuxia', text: '小屏幕状态太多时不要挤成贴边长链，希望画布可以扩展，初始看中央区域，再拖动查看其他部分。' },
+      { speaker: 'ai', text: '移动端状态图改成可扩展的大画布，节点保持适当间距，并支持单指拖动浏览超出视口的区域。' },
+    ],
+  },
+  {
+    date: '第二阶段',
+    title: '故障成为报警',
+    messages: [
+      { speaker: 'chuxia', text: '项目只是显示上把“故障”改成“报警”，代码里还到处是 Fault。把这段历史彻底抹平，像一开始就设计正确。' },
+      { speaker: 'ai', text: '页面、组件、函数、变量、CSS 与路由全部统一为 Alarm；只保留 XML 真实枚举 AlarmCategory=Fault。开发端口也改到 5175。' },
+      { speaker: 'chuxia', text: '报警逻辑要有分类、列表、详情和信号溯源。变量类型和名称合成一个控件，长内容悬停滚动。' },
+      { speaker: 'ai', text: '报警从一个代码表变成了可以顺着 A、D、CI、I 一路追到巴赫曼地址的因果链。' },
+    ],
+  },
+  {
+    date: '第三阶段',
+    title: '一次不成功的蜘蛛网实验',
+    messages: [
+      { speaker: 'chuxia', text: '状态点太多，连线像蜘蛛网。希望尽量少相交，锁定时也别躲进侧栏下面。' },
+      { speaker: 'ai', text: '我尝试局部避让和交叉力，并给出了看起来很漂亮的实验数字。' },
+      { speaker: 'chuxia', text: '撤销。真实 Controller 几乎没改善。请直接拿 symbols.xml 重测。' },
+      { speaker: 'ai', text: '你是对的。真实数据暴露了问题主要来自全局拓扑和长边。局部方案完整撤销，后来改用全局节点与位置匹配，交叉数才真正下降。' },
+    ],
+  },
+  {
+    date: '第四阶段',
+    title: '术语、徽标与小屏幕',
+    messages: [
+      { speaker: 'chuxia', text: 'Controller 是“控制器”，变流器统一成“变频器”。报警分类要按培训资料重新理解，底部导航不能挡内容。' },
+      { speaker: 'ai', text: '术语在解析层统一；Info、Normal、Fault、ReqStop 重新命名；移动端改成主内容独立滚动，底栏稳定占位。' },
+      { speaker: 'chuxia', text: '报警等级、复位方式和状态过滤器还要继续磨：颜色柔和、无边框、垂直居中、长文字单行悬停滚动。' },
+      { speaker: 'ai', text: '这些看似细小的要求最后形成了全站共享的徽标系统和长文本交互规范。' },
+    ],
+  },
+  {
+    date: '第五阶段',
+    title: '参数变量页诞生',
+    messages: [
+      { speaker: 'chuxia', text: '现在实现参数变量页：先分类，再列表，再进入单变量详情。报警变量复用溯源，原始输入要反向追到所有报警。' },
+      { speaker: 'ai', text: '3621 个 Channel 被按 P、I、O、CI、CO、D、S、UC、A 分类。详情解释每个字段，原始输入还长出了一棵向上分叉的报警影响树。' },
+      { speaker: 'chuxia', text: '表格不能所有分类都长一样。不同前缀要显示检修人员最关心的信息。' },
+      { speaker: 'ai', text: 'P 看定值范围，I/O 看地址，CI/CO 看底层关联，D 看滤波，A 看分类、等级与复位。统一“关键信息”列被拆成真正有语义的列。' },
+    ],
+  },
+  {
+    date: '第六阶段',
+    title: '单位不是贴上去的字符串',
+    messages: [
+      { speaker: 'chuxia', text: 'DisplayUnits 不等于内部数值单位。kW 的值可能是 W，rpm 的值实际是 rad/s。主显示 SI，悬停再换算。' },
+      { speaker: 'ai', text: '我统计真实 XML 后建立工程单位规则：W→kW、Pa→bar、rad/s→rpm、rad→deg。温度保留 ℃，不确定的单位不猜。' },
+      { speaker: 'chuxia', text: '不是 title 提示。鼠标放上去，原文字要渐变成换算结果。' },
+      { speaker: 'ai', text: '于是数值变成双文本交叉淡入淡出；范围作为整段同步切换，不再出现单位错配。' },
+    ],
+  },
+  {
+    date: '第七阶段',
+    title: '把强迫症写进 CSS',
+    messages: [
+      { speaker: 'chuxia', text: '字体、颜色、徽标、空值、用途重复、表头翻译，都还不统一。一个个修。' },
+      { speaker: 'ai', text: '中英文各自回退到正确字体；空值统一为“-”；重复用途被识别；报警分类有了严重度色阶；二级菜单短时居中、长时可滚动。' },
+      { speaker: 'chuxia', text: '吸顶菜单最左边不能丢，还要有左右渐变和箭头告诉用户能继续翻。' },
+      { speaker: 'ai', text: '滚动轨道外增加等宽视口与条件遮罩，状态、报警、参数三个页面一起获得相同行为。' },
+    ],
+  },
+  {
+    date: '第八阶段',
+    title: '变量详情开始说人话',
+    messages: [
+      { speaker: 'chuxia', text: '“值的含义”不是解释属性定义，而是解释这条赋值到底做了什么。尤其换算表达式，别再说引用了几个变量这种废话。' },
+      { speaker: 'ai', text: '新增表达式效果解析：识别类型转换、常数乘除、2π/60、π/180、条件分支和目标单位。现在它会说明“转 float、除 10、再换算为弧度每秒”。' },
+      { speaker: 'chuxia', text: '属性有多少种？各分类多少种？再设计更合理的顺序。' },
+      { speaker: 'ai', text: '四个 XML 并集共有 46 种原始字段，详情支持 37 种属性行。每个前缀按检修阅读路径单独排序，不再共用一条机械顺序。' },
+    ],
+  },
+  {
+    date: '第九阶段',
+    title: '路由与返回位置',
+    messages: [
+      { speaker: 'chuxia', text: '参数路由要按真实前缀：/params/A/A_xxx，也支持 /params/S/abc。' },
+      { speaker: 'ai', text: '分类和详情改用 P、I、CI、S、UC、A 等真实前缀，表达式跳转和返回按钮全部同步。' },
+      { speaker: 'chuxia', text: '看完详情返回列表，不能总回到顶部。还要提示我刚才看的是哪一条。' },
+      { speaker: 'ai', text: '列表按版本和分类记忆筛选与横纵滚动；返回后目标行短暂高亮，再用项目统一的 Material 缓出柔和淡去。' },
+    ],
+  },
+  {
+    date: '第十阶段',
+    title: '项目终于记得自己',
+    messages: [
+      { speaker: 'chuxia', text: '安装 Git，把仓库初始化成 parse-turbine-symbols，并补上我们之前每次对话的 commit。' },
+      { speaker: 'ai', text: 'Git 安装到用户目录，身份设为 monsterxcn。由于过去没有快照，早期历史以明确标注的纪要提交重建，当前源码作为真实快照，从此每轮都有实际 diff。' },
+    ],
+  },
+  {
+    date: '现在',
+    title: '彩蛋藏进了关于',
+    messages: [
+      { speaker: 'chuxia', text: '做一个彩蛋页面，用我们的精简聊天记录讲清楚这个网站是怎么被 AI 一点点创建出来的。连续点击五次“关于”进入。' },
+      { speaker: 'ai', text: '入口保留，并限制在 2.5 秒内完成五连击。页面本身也成为故事的最新一条：网站不仅展示风机逻辑，也展示我们如何一起把它做成现在的样子。' },
+    ],
+  },
+]

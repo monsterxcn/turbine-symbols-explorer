@@ -33,6 +33,7 @@ npm run preview  # 预览生产构建
 | 参数变量 Parameters | ✅ 已实现 | 分类卡片 → 变量列表 → 三列属性详情 + 上下游报警关系 |
 | 搜索 Search | 占位 | 全文检索状态、报警、参数 |
 | 关于 About | 占位 | |
+| 创建故事 Hidden Story | ✅ 彩蛋 | 2.5 秒内连续点击 5 次“关于”，以双人聊天回顾完整迭代历程 |
 
 ## 路由与跨页联动
 
@@ -115,6 +116,7 @@ npm run preview  # 预览生产构建
 
 - `training/project-memory.md`：训练资料、对话需求、技术决策、实验与撤销记录的长期上下文。
 - `UPDATE.md`：按迭代阶段整理的用户可读变更日志。
+- `src/data/creationStory.ts`：彩蛋页精简对话史；后续重要对话和功能迭代需同步追加。
 
 ## 代码结构
 

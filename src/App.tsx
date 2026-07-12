@@ -8,6 +8,7 @@ import { StateLogicPage } from './pages/StateLogicPage'
 import { AlarmLogicPage } from './pages/AlarmLogicPage'
 import { ParamsPage } from './pages/ParamsPage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
+import { CreationStoryPage } from './pages/CreationStoryPage'
 
 function Router() {
   const [route, setRoute] = useState<Route>(parseHash)
@@ -78,11 +79,14 @@ function Router() {
           />
         )
         break
+      case 'story':
+        content = <CreationStoryPage />
+        break
     }
   }
 
   return (
-    <AppShell active={route.page} onNavigate={navigate}>
+    <AppShell active={route.page === 'story' ? 'about' : route.page} onNavigate={navigate} onEasterEgg={() => goto('story')}>
       {content}
     </AppShell>
   )

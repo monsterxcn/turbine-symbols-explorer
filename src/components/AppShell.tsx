@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { NAV_ITEMS, type NavPath } from '../lib/zh'
 import { useData } from '../lib/DataContext'
 import { SourceDialog } from './SourceDialog'
@@ -24,14 +24,35 @@ const NAV_ICONS: Record<NavPath, typeof IconHub> = {
 interface Props {
   active: NavPath
   onNavigate: (path: NavPath) => void
+  onEasterEgg: () => void
   children: ReactNode
 }
 
 /** 应用外壳：顶栏（品牌 + 桌面导航 + 数据源）、移动端底部导航 */
-export function AppShell({ active, onNavigate, children }: Props) {
+export function AppShell({ active, onNavigate, onEasterEgg, children }: Props) {
   const { sources, activeId, loading } = useData()
   const [sourceOpen, setSourceOpen] = useState(false)
+  const aboutClicks = useRef({ count: 0, startedAt: 0 })
   const activeSource = sources.find((s) => s.id === activeId)
+
+  const navigate = (path: NavPath) => {
+    if (path !== 'about') {
+      aboutClicks.current = { count: 0, startedAt: 0 }
+      onNavigate(path)
+      return
+    }
+    const now = performance.now()
+    const current = aboutClicks.current
+    const withinWindow = current.count > 0 && now - current.startedAt <= 2500
+    const next = withinWindow ? { ...current, count: current.count + 1 } : { count: 1, startedAt: now }
+    aboutClicks.current = next
+    if (next.count >= 5) {
+      aboutClicks.current = { count: 0, startedAt: 0 }
+      onEasterEgg()
+      return
+    }
+    onNavigate(path)
+  }
 
   return (
     <div className="app">
@@ -49,7 +70,7 @@ export function AppShell({ active, onNavigate, children }: Props) {
             <button
               key={item.path}
               className={`nav-item ${active === item.path ? 'active' : ''}`}
-              onClick={() => onNavigate(item.path)}
+              onClick={() => navigate(item.path)}
             >
               <span className="nav-zh">{item.zh}</span>
               <span className="nav-en">{item.en}</span>
@@ -80,7 +101,7 @@ export function AppShell({ active, onNavigate, children }: Props) {
             <button
               key={item.path}
               className={`nav-item ${active === item.path ? 'active' : ''}`}
-              onClick={() => onNavigate(item.path)}
+              onClick={() => navigate(item.path)}
             >
               <span className="pill">
                 <Ic size={19} />
