@@ -251,3 +251,22 @@ Descriptionen_GB；用途列又把同一个 Description 自动翻译成中文，
 
 同时：详情表单元格统一垂直居中；数据类型复用列表类型徽标；报警侧栏等级与复位方式改为和列表
 完全相同的代码加中文说明徽标。`input/calcInput` 等旧分类路由兼容代码已删除。
+
+## 第十二阶段：详情属性统计与分类排序
+
+对四个内置 Symbols XML 的 Channel 字段做并集统计：全局共有 46 种原始字段。各前缀字段并集为：
+P 22、I 10、O 11、CI 26、CO 21、D 26、S 16、UC 15、A 17、其他 9。这里统计的是 XML 字段，
+包括 Name、Description、SourceSheet、SourceRow 等不会逐项进入属性表的字段。
+
+详情页显示层将名称和描述放在页头，将 Min/Max 合并为范围、SourceSheet/SourceRow 合并为来源，
+目前共支持 37 种属性行。排序不再共用固定顺序，而按检修阅读路径配置：
+
+- P：数据类型、默认定值、范围、单位、显示位置和权限、报警派生配置、生命周期、来源。
+- I/O：数据类型、初始值、硬件地址、换算表达式/分类、生命周期、来源。
+- CI/CO：内部值、底层 I/O 类型/初值/地址、正反向换算、报警派生、显示发布、生命周期、来源。
+- D：内部值、表达式、滤波/时间参数、回差条件、子系统、报警派生、显示发布、来源。
+- S/UC：内部值与单位、HMI/SCADA/日志发布、生命周期、来源。
+- A：报警分类、等级、复位、触发条件、生效范围，然后才是通道存储、发布、生命周期和来源。
+
+补充渲染此前未展示但 XML 中存在的 AlarmConsequence、AutoASCADAType、AutoPSCADAType、
+HysteresisSwitchOn/OffCondition、VsprLog、Commissioning1commens 和 TestValue。
