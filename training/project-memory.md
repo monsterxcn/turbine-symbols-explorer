@@ -274,3 +274,7 @@ HysteresisSwitchOn/OffCondition、VsprLog、Commissioning1commens 和 TestValue�
 详情表后续细节统一：Calibration Expression、Output Expression、Alarm Condition 等英文属性名使用
 单词间空格；底层 I/O 数据类型与 DataType 共用类型徽标；AlarmLevel、AlarmReset 与报警列表和侧栏
 共用代码加中文说明徽标；范围格式只在最大值后显示一次单位，最小值不重复单位。
+
+参数列表返回位置规则：实际滚动容器是 `.param-table-wrap`，因此按数据版本与通道分类保存筛选词、
+scrollTop 和 scrollLeft。列表重新挂载且筛选结果渲染完成后在 layout effect 中恢复；点击详情前也会
+立即保存。页面返回箭头和浏览器历史返回均可回到离开前的位置，不影响其他分类的独立浏览状态。

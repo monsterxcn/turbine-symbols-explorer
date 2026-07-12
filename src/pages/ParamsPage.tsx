@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Channel, SymbolsDoc } from '../types'
 import {
   CHANNEL_GROUPS,
@@ -39,6 +39,18 @@ interface DetailRow {
   en?: string
   value: ReactNode
   meaning: ReactNode
+}
+
+interface ParamsListState {
+  filter: string
+  scrollTop: number
+  scrollLeft: number
+}
+
+const paramsListState = new Map<string, ParamsListState>()
+
+function listStateKey(doc: SymbolsDoc, group: ChannelGroup): string {
+  return `${doc.meta.version}:${channelGroupPrefix(group)}`
 }
 
 const COMMON_DETAIL_ORDER = [
@@ -394,7 +406,10 @@ function detailRows(channel: Channel, doc: SymbolsDoc): DetailRow[] {
 }
 
 function ParamsBrowser({ doc, group }: { doc: SymbolsDoc; group: ChannelGroup }) {
-  const [filter, setFilter] = useState('')
+  const stateKey = listStateKey(doc, group)
+  const initialState = paramsListState.get(stateKey)
+  const [filter, setFilter] = useState(initialState?.filter || '')
+  const scrollRef = useRef<HTMLDivElement>(null)
   const channels = useMemo(() => channelsInGroup(doc, group), [doc, group])
   const meta = CHANNEL_GROUPS.find((item) => item.key === group)!
   const columns = useMemo(() => tableColumns(group, doc), [group, doc])
@@ -413,6 +428,38 @@ function ParamsBrowser({ doc, group }: { doc: SymbolsDoc; group: ChannelGroup })
     })
   }, [channels, filter])
 
+  const saveListState = () => {
+    const scroll = scrollRef.current
+    paramsListState.set(stateKey, {
+      filter,
+      scrollTop: scroll?.scrollTop || 0,
+      scrollLeft: scroll?.scrollLeft || 0,
+    })
+  }
+
+  useLayoutEffect(() => {
+    const saved = paramsListState.get(stateKey)
+    const scroll = scrollRef.current
+    if (!saved || !scroll) return
+    scroll.scrollTop = saved.scrollTop
+    scroll.scrollLeft = saved.scrollLeft
+  }, [stateKey, visible.length])
+
+  const updateFilter = (value: string) => {
+    setFilter(value)
+    const scroll = scrollRef.current
+    paramsListState.set(stateKey, {
+      filter: value,
+      scrollTop: scroll?.scrollTop || 0,
+      scrollLeft: scroll?.scrollLeft || 0,
+    })
+  }
+
+  const openChannel = (name: string) => {
+    saveListState()
+    goto('params', ...channelRouteSegments(name))
+  }
+
   return (
     <div className="param-browser">
       <div className="param-toolbar">
@@ -420,14 +467,14 @@ function ParamsBrowser({ doc, group }: { doc: SymbolsDoc; group: ChannelGroup })
           <IconSearch size={15} />
           <input
             value={filter}
-            onChange={(event) => setFilter(event.target.value)}
+            onChange={(event) => updateFilter(event.target.value)}
             placeholder={`在 ${channels.length} 个${meta.zh}中筛选…`}
             aria-label={`筛选${meta.zh}`}
           />
         </div>
         <span className="param-count">{visible.length} / {channels.length} 个</span>
       </div>
-      <div className="param-table-wrap">
+      <div className="param-table-wrap" ref={scrollRef} onScroll={saveListState}>
         <table className="param-table">
           <thead>
             <tr>
@@ -439,7 +486,7 @@ function ParamsBrowser({ doc, group }: { doc: SymbolsDoc; group: ChannelGroup })
             {visible.map((channel) => {
               const name = channel.Name || ''
               return (
-                <tr key={name} onClick={() => goto('params', ...channelRouteSegments(name))}>
+                <tr key={name} onClick={() => openChannel(name)}>
                   <td>
                     <div className="pt-display">{channel.DisplayNameen_GB || channel.Descriptionen_GB || '-'}</div>
                     <div className="pt-name">{name}</div>
@@ -569,7 +616,7 @@ export function ParamsPage({ doc, params }: Props) {
         />
       )}
 
-      {group && !showingDetail && <ParamsBrowser doc={doc} group={group} />}
+      {group && !showingDetail && <ParamsBrowser key={`${doc.meta.version}:${group}`} doc={doc} group={group} />}
       {channelName && channel && <ChannelDetail doc={doc} name={channelName} channel={channel} />}
       {first && !channel && (!group || params[1]) && (
         <div className="center-note">当前文件中未找到变量 “{channelName || params.join('/')}”。</div>
