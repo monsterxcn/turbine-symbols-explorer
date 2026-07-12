@@ -270,3 +270,7 @@ P 22、I 10、O 11、CI 26、CO 21、D 26、S 16、UC 15、A 17、其他 9。这
 
 补充渲染此前未展示但 XML 中存在的 AlarmConsequence、AutoASCADAType、AutoPSCADAType、
 HysteresisSwitchOn/OffCondition、VsprLog、Commissioning1commens 和 TestValue。
+
+详情表后续细节统一：Calibration Expression、Output Expression、Alarm Condition 等英文属性名使用
+单词间空格；底层 I/O 数据类型与 DataType 共用类型徽标；AlarmLevel、AlarmReset 与报警列表和侧栏
+共用代码加中文说明徽标；范围格式只在最大值后显示一次单位，最小值不重复单位。

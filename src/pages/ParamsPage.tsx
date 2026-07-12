@@ -295,7 +295,7 @@ function detailRows(channel: Channel, doc: SymbolsDoc): DetailRow[] {
     push(
       'Range',
       '允许范围',
-      <><EngineeringValue value={channel.Min || '?'} channel={channel} /> ~ <EngineeringValue value={channel.Max || '?'} channel={channel} /></>,
+      <><EngineeringValue value={channel.Min || '?'} channel={channel} showUnit={false} /> ~ <EngineeringValue value={channel.Max || '?'} channel={channel} /></>,
       `将 ${channel.Name} 的允许取值限制在 ${channel.Min || '?'} 到 ${channel.Max || '?'} 之间`,
       'Min / Max',
     )
@@ -312,7 +312,7 @@ function detailRows(channel: Channel, doc: SymbolsDoc): DetailRow[] {
       'Bachmann Address',
     )
   }
-  if (channel.IODataType) push('IODataType', '底层 I/O 类型', channel.IODataType, `底层硬件值先按 ${channel.IODataType} 类型读写，再参与当前变量的换算`, 'IO Data Type')
+  if (channel.IODataType) push('IODataType', '底层 I/O 数据类型', <span className="pt-type">{channel.IODataType}</span>, `底层硬件值先按 ${channel.IODataType} 类型读写，再参与当前变量的换算`, 'IO Data Type')
   if (channel.IOInitialValue) push('IOInitialValue', '底层 I/O 初始值', channel.IOInitialValue, `底层 I/O 初始化时先写入或采用 ${channel.IOInitialValue}`, 'IO Initial Value')
 
   const expressions: Array<['Expression' | 'CalibrationExpression' | 'OCalibrationExpression' | 'AlarmCondition', string, string | undefined]> = [
@@ -321,9 +321,15 @@ function detailRows(channel: Channel, doc: SymbolsDoc): DetailRow[] {
     ['OCalibrationExpression', '输出表达式', channel.OCalibrationExpression],
     ['AlarmCondition', '报警条件', channel.AlarmCondition],
   ]
+  const expressionEn: Record<(typeof expressions)[number][0], string> = {
+    Expression: 'Expression',
+    CalibrationExpression: 'Calibration Expression',
+    OCalibrationExpression: 'Output Expression',
+    AlarmCondition: 'Alarm Condition',
+  }
   for (const [key, label, code] of expressions) {
     if (!code) continue
-    push(key, label, expressionValue(code, doc), describeExpressionEffect(key, code, channel, doc), key)
+    push(key, label, expressionValue(code, doc), describeExpressionEffect(key, code, channel, doc), expressionEn[key])
   }
 
   if (channel.FilterType) {
@@ -348,8 +354,24 @@ function detailRows(channel: Channel, doc: SymbolsDoc): DetailRow[] {
   if (channel.HysteresisSwitchOffCondition) push('HysteresisSwitchOffCondition', '回差关闭条件', expressionValue(channel.HysteresisSwitchOffCondition, doc), '条件成立时切换并保持为关闭状态，避免临界值附近反复抖动', 'Hysteresis Off')
   if (channel.StateFilter) push('StateFilter', '状态过滤器', channel.StateFilter, '限定报警或逻辑仅在指定状态集合内生效', 'State Filter')
   if (channel.SettlingTime) push('SettlingTime', '稳定时间', `${channel.SettlingTime} s`, '报警条件需要连续成立的时间，防止瞬时抖动触发', 'Settling Time')
-  if (channel.AlarmLevel) push('AlarmLevel', '报警等级', responseZh(channel.AlarmLevel), '报警生效后控制器执行的响应等级', 'Alarm Level')
-  if (channel.AlarmReset) push('AlarmReset', '报警复位', `${ALARM_RESET_ZH[channel.AlarmReset] || channel.AlarmReset} (${channel.AlarmReset})`, '报警消除后采用自动复位或等待人工复位', 'Alarm Reset')
+  if (channel.AlarmLevel) push(
+    'AlarmLevel',
+    '报警等级',
+    <span className={`lvl-badge lvl-${channel.AlarmLevel.toLowerCase()}`} title={responseZh(channel.AlarmLevel)}>
+      {channel.AlarmLevel}<i>{responseZh(channel.AlarmLevel).replace(/ \(.+\)$/, '')}</i>
+    </span>,
+    '报警生效后控制器执行的响应等级',
+    'Alarm Level',
+  )
+  if (channel.AlarmReset) push(
+    'AlarmReset',
+    '报警复位',
+    <span className={`reset-badge reset-${channel.AlarmReset.toLowerCase()}`}>
+      {channel.AlarmReset}<i>{ALARM_RESET_ZH[channel.AlarmReset] || ''}</i>
+    </span>,
+    '报警消除后采用自动复位或等待人工复位',
+    'Alarm Reset',
+  )
   if (channel.AlarmConsequence) push('AlarmConsequence', '报警后果', channel.AlarmConsequence, `该越限或报警成立后执行 ${channel.AlarmConsequence} 响应`, 'Alarm Consequence')
   if (channel.AlarmCategory) push('AlarmCategory', '报警分类', <AlarmCategoryBadge category={channel.AlarmCategory} />, ALARM_CATEGORY_ZH[channel.AlarmCategory]?.note || 'Symbols 中定义的报警类别', 'Alarm Category')
   if (channel.ResetCondition) push('ResetCondition', '通道复位条件', `${RESET_CONDITION_ZH[channel.ResetCondition] || channel.ResetCondition} (${channel.ResetCondition})`, '决定控制器重启时是否恢复该变量的初始值', 'Reset Condition')
