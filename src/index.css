@@ -1976,6 +1976,25 @@ main.app-main {
   background: var(--md-surface-container-high);
 }
 
+.param-table tbody tr.recently-viewed > td {
+  animation: param-return-highlight 1s cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+@keyframes param-return-highlight {
+  0% {
+    background-color: color-mix(in srgb, var(--md-primary-container) 38%, var(--md-surface));
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .param-table tbody tr.recently-viewed > td {
+    animation-duration: 0.01ms;
+  }
+}
+
 .pt-name,
 .pt-source {
   font-family: var(--font-mono);

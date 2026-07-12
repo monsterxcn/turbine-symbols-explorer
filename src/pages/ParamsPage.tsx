@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Channel, SymbolsDoc } from '../types'
 import {
   CHANNEL_GROUPS,
@@ -45,6 +45,7 @@ interface ParamsListState {
   filter: string
   scrollTop: number
   scrollLeft: number
+  returnHighlight?: string
 }
 
 const paramsListState = new Map<string, ParamsListState>()
@@ -409,6 +410,7 @@ function ParamsBrowser({ doc, group }: { doc: SymbolsDoc; group: ChannelGroup })
   const stateKey = listStateKey(doc, group)
   const initialState = paramsListState.get(stateKey)
   const [filter, setFilter] = useState(initialState?.filter || '')
+  const [highlightedName, setHighlightedName] = useState(initialState?.returnHighlight || '')
   const scrollRef = useRef<HTMLDivElement>(null)
   const channels = useMemo(() => channelsInGroup(doc, group), [doc, group])
   const meta = CHANNEL_GROUPS.find((item) => item.key === group)!
@@ -430,10 +432,12 @@ function ParamsBrowser({ doc, group }: { doc: SymbolsDoc; group: ChannelGroup })
 
   const saveListState = () => {
     const scroll = scrollRef.current
+    const current = paramsListState.get(stateKey)
     paramsListState.set(stateKey, {
       filter,
       scrollTop: scroll?.scrollTop || 0,
       scrollLeft: scroll?.scrollLeft || 0,
+      returnHighlight: current?.returnHighlight,
     })
   }
 
@@ -443,7 +447,16 @@ function ParamsBrowser({ doc, group }: { doc: SymbolsDoc; group: ChannelGroup })
     if (!saved || !scroll) return
     scroll.scrollTop = saved.scrollTop
     scroll.scrollLeft = saved.scrollLeft
+    if (saved.returnHighlight) {
+      paramsListState.set(stateKey, { ...saved, returnHighlight: undefined })
+    }
   }, [stateKey, visible.length])
+
+  useEffect(() => {
+    if (!highlightedName) return
+    const timer = window.setTimeout(() => setHighlightedName(''), 1800)
+    return () => window.clearTimeout(timer)
+  }, [highlightedName])
 
   const updateFilter = (value: string) => {
     setFilter(value)
@@ -452,11 +465,14 @@ function ParamsBrowser({ doc, group }: { doc: SymbolsDoc; group: ChannelGroup })
       filter: value,
       scrollTop: scroll?.scrollTop || 0,
       scrollLeft: scroll?.scrollLeft || 0,
+      returnHighlight: paramsListState.get(stateKey)?.returnHighlight,
     })
   }
 
   const openChannel = (name: string) => {
     saveListState()
+    const saved = paramsListState.get(stateKey)
+    if (saved) paramsListState.set(stateKey, { ...saved, returnHighlight: name })
     goto('params', ...channelRouteSegments(name))
   }
 
@@ -486,7 +502,11 @@ function ParamsBrowser({ doc, group }: { doc: SymbolsDoc; group: ChannelGroup })
             {visible.map((channel) => {
               const name = channel.Name || ''
               return (
-                <tr key={name} onClick={() => openChannel(name)}>
+                <tr
+                  key={name}
+                  className={highlightedName === name ? 'recently-viewed' : ''}
+                  onClick={() => openChannel(name)}
+                >
                   <td>
                     <div className="pt-display">{channel.DisplayNameen_GB || channel.Descriptionen_GB || '-'}</div>
                     <div className="pt-name">{name}</div>
