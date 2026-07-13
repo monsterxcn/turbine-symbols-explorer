@@ -152,7 +152,7 @@ export const CREATION_STORY: StoryChapter[] = [
     title: '程序地址终于落到接线端子',
     messages: [
       { speaker: 'chuxia', text: '硬件地址还能按程序版本对应到电气图纸设备、模块型号和端口。默认保留程序地址，悬停时像单位换算一样显示实际接线。' },
-      { speaker: 'ai', text: '四个版本的模块配置进入项目。随后又修正 103 的虚拟 MIO/8、变频器 PB_A 和三轴变桨 PB_A 映射，以及 121/115 变桨的 CAN1 端口；未知版本仍保持原文，不猜接线。' },
+      { speaker: 'ai', text: '四个版本的模块配置进入项目。随后又修正 103 的虚拟 MIO/8、变频器 PB_A 和三轴变桨 PB_A 映射，变桨地址保留 In/Out 方向；121/115 变桨改为 CAN1，未知版本仍不猜接线。' },
     ],
   },
 ]

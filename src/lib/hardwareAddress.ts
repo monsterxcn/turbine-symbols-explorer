@@ -97,10 +97,11 @@ function profibus103Info(programAddress: string): HardwareAddressInfo | null {
     }
   }
 
-  const pitch = /^PB\/Net2\/(51|52|53)\/(?:In|Out)\/([^/]+)\/(.+)$/i.exec(programAddress)
+  const pitch = /^PB\/Net2\/(51|52|53)\/(In|Out)\/([^/]+)\/(.+)$/i.exec(programAddress)
   if (!pitch) return null
   const axis = { '51': 'S1', '52': 'S2', '53': 'S3' }[pitch[1]]
-  const port = `PB_A.(${axis}.${pitch[2]}/${pitch[3]})`
+  const direction = pitch[2].toLowerCase() === 'in' ? 'In' : 'Out'
+  const port = `PB_A.(${axis}.${direction}.${pitch[3]}/${pitch[4]})`
   return {
     programAddress,
     wiringAddress: `300K1(DPM200):${port}`,
