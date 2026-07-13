@@ -1,10 +1,21 @@
-import { useCallback, useMemo, useRef, useState, type CSSProperties, type WheelEvent } from 'react'
+import {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type WheelEvent,
+} from 'react'
+import { createPortal } from 'react-dom'
 import type { SymbolsDoc } from '../types'
 import { KIND_LABEL, type ImpactCompanion, type ImpactNode } from '../lib/trace'
 import { channelZh } from '../lib/channels'
 import { formatCode } from '../lib/format'
 import { gotoChannel } from '../lib/channelNavigation'
 import { IconActualSize, IconZoomIn, IconZoomOut } from './icons'
+import { Expr } from './Expr'
 import { TruncScroll } from './TruncScroll'
 
 const NODE_WIDTH = 210
@@ -115,6 +126,130 @@ function kindClass(kind: ImpactNode['kind']): string {
   return `k-${kind}`
 }
 
+interface ExpressionPopoverPosition {
+  left: number
+  top: number
+  width: number
+  maxHeight: number
+  below: boolean
+}
+
+function ExpressionMarker({ edge, doc }: { edge: LayoutEdge; doc: SymbolsDoc }) {
+  const sx = edge.source.x + NODE_WIDTH / 2
+  const tx = edge.target.x - NODE_WIDTH / 2
+  const y = (edge.source.y + edge.target.y) / 2
+  const markerRef = useRef<HTMLSpanElement>(null)
+  const closeTimerRef = useRef<number | null>(null)
+  const [open, setOpen] = useState(false)
+  const [position, setPosition] = useState<ExpressionPopoverPosition | null>(null)
+
+  const cancelClose = () => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current)
+      closeTimerRef.current = null
+    }
+  }
+
+  const show = () => {
+    cancelClose()
+    setOpen(true)
+  }
+
+  const hideSoon = () => {
+    cancelClose()
+    closeTimerRef.current = window.setTimeout(() => setOpen(false), 120)
+  }
+
+  const hide = () => {
+    cancelClose()
+    setOpen(false)
+  }
+
+  const handleKeyDown = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') hide()
+  }
+
+  useLayoutEffect(() => {
+    if (!open) return
+    const updatePosition = () => {
+      const marker = markerRef.current
+      if (!marker) return
+      const rect = marker.getBoundingClientRect()
+      const width = Math.min(440, window.innerWidth - 24)
+      const center = Math.min(
+        window.innerWidth - width / 2 - 12,
+        Math.max(width / 2 + 12, rect.left + rect.width / 2),
+      )
+      const roomAbove = rect.top - 12
+      const roomBelow = window.innerHeight - rect.bottom - 12
+      const below = roomAbove < 150 && roomBelow > roomAbove
+      const availableHeight = below ? roomBelow : roomAbove
+      setPosition({
+        left: center,
+        top: below ? rect.bottom + 8 : rect.top - 8,
+        width,
+        maxHeight: Math.max(96, Math.min(240, availableHeight - 8)),
+        below,
+      })
+    }
+
+    updatePosition()
+    window.addEventListener('resize', updatePosition)
+    document.addEventListener('scroll', updatePosition, true)
+    return () => {
+      window.removeEventListener('resize', updatePosition)
+      document.removeEventListener('scroll', updatePosition, true)
+    }
+  }, [open])
+
+  return (
+    <>
+      <span
+        ref={markerRef}
+        className={`impact-expression-marker ${open ? 'open' : ''}`}
+        style={{ left: (sx + tx) / 2, top: y }}
+        tabIndex={0}
+        role="button"
+        aria-label="查看连线计算表达式"
+        aria-expanded={open}
+        onMouseEnter={show}
+        onMouseLeave={hideSoon}
+        onFocus={show}
+        onBlur={hideSoon}
+        onKeyDown={handleKeyDown}
+      >
+        <span className="impact-expression-glyph" aria-hidden>
+          <i />
+          <i />
+          <i />
+        </span>
+      </span>
+      {open && position && createPortal(
+        <span
+          className={`impact-expression-popover ${position.below ? 'open-below' : 'open-above'}`}
+          style={{
+            left: position.left,
+            top: position.top,
+            width: position.width,
+            maxHeight: position.maxHeight,
+          }}
+          onMouseEnter={cancelClose}
+          onMouseLeave={hideSoon}
+          onFocusCapture={cancelClose}
+          onBlurCapture={hideSoon}
+          onKeyDown={handleKeyDown}
+        >
+          <span className="impact-expression-title">计算表达式 <small>Expression</small></span>
+          <pre className="code-block impact-expression-code">
+            <Expr code={formatCode(edge.expression)} doc={doc} />
+          </pre>
+        </span>,
+        document.body,
+      )}
+    </>
+  )
+}
+
 function ImpactNodeBadge({ item, doc }: { item: LayoutNode; doc: SymbolsDoc }) {
   const { node } = item
   const zh = node.channel ? channelZh(node.channel) : ''
@@ -165,8 +300,8 @@ function CompanionBadge({
     >
       <span className="impact-kind">{label.zh}</span>
       <span className="impact-name">
-        <TruncScroll className={zh ? 'sl-zh' : 'sl-zh mono'} text={zh || companion.name} />
-        {zh && <TruncScroll className="sl-en" text={companion.name} />}
+        <TruncScroll className={zh ? 'sl-zh' : 'sl-zh mono'} text={zh || companion.name} measureDelay={240} />
+        {zh && <TruncScroll className="sl-en" text={companion.name} measureDelay={240} />}
       </span>
     </button>
   )
@@ -283,17 +418,7 @@ export function ImpactTree({ root, doc }: { root: ImpactNode; doc: SymbolsDoc })
 
             {layout.edges.map((edge) => {
               if (!edge.expression) return null
-              const sx = edge.source.x + NODE_WIDTH / 2
-              const tx = edge.target.x - NODE_WIDTH / 2
-              return (
-                <code
-                  key={`label-${edge.source.id}-${edge.target.id}`}
-                  className="impact-expression"
-                  style={{ left: (sx + tx) / 2, top: (edge.source.y + edge.target.y) / 2 }}
-                >
-                  <TruncScroll text={formatCode(edge.expression).replace(/\s+/g, ' ').trim()} />
-                </code>
-              )
+              return <ExpressionMarker key={`label-${edge.source.id}-${edge.target.id}`} edge={edge} doc={doc} />
             })}
 
             {layout.nodes.map((item) => <ImpactNodeBadge key={item.id} item={item} doc={doc} />)}

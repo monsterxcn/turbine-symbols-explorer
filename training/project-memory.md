@@ -371,3 +371,15 @@ build 均通过；当时 oxlint 仍有 Expr 与 DataContext 两条 Fast Refresh 
 本轮同时清理 React Fast Refresh lint：`gotoChannel` 移到 `channelNavigation.ts`，DataContext 和
 `useData` 移到 `DataContextStore.ts`，组件文件只导出组件。此前 Expr 与 DataContext 的两条警告
 均消失，oxlint 现在零警告。
+
+报警影响树第三轮细化中，用户指出旁路徽标内没有超宽的短文本仍会滚动。原因是鼠标进入小点时，
+`TruncScroll` 在 12px 折叠宽度阶段立即测量，随后即使徽标展开到 210px，错误的位移仍已开始。
+组件新增可配置测量延迟；旁路徽标使用 240ms，略晚于 220ms 展开动画，再按最终 148px 文本区
+重新判断。实测“机舱自动钥匙开关”和 `CI_NacelleAutoKeySwitch` 的 scrollWidth 分别为 88、114，
+小于 148，transform 保持 none。
+
+用户同时放弃固定宽度表达式文本标签，改为连线上的 20px 圆形代码标记。标记悬停或键盘聚焦后，
+在 document body 中创建页面级浮层，使用报警侧栏相同的 `code-block` 和 `Expr` 渲染表达式，因此
+通道引用可点击、参数值可见、状态常量可跳转。浮层按标记的屏幕坐标定位，自动选择上方或下方，
+左右限制在窗口内，并根据可用空间限制高度。它不属于缩放树，影响图缩到 40% 时仍保持 440px
+宽和 11px 字号；标记随图缩放，代码阅读层不缩放。
