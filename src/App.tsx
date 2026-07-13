@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { DataProvider, useData } from './lib/DataContext'
+import { DataProvider } from './lib/DataContext'
+import { useData } from './lib/DataContextStore'
 import type { NavPath } from './lib/zh'
 import { parseHash, goto, type Route } from './lib/router'
 import { AppShell } from './components/AppShell'

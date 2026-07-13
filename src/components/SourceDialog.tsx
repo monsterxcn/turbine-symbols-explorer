@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useData } from '../lib/DataContext'
+import { useData } from '../lib/DataContextStore'
 import type { ParseFailure } from '../types'
 import { IconClose, IconUpload } from './icons'
 

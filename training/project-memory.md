@@ -356,5 +356,18 @@ CalibrationExpression、OCalibrationExpression 和回差开关条件。构建时
 
 V20.5 实测 `D_CurrentMeasuredPitchAngle123` 生成 33 个主节点、57 个伴随输入和 32 条表达式；动态
 布局的最上、最下内容均保留 56px 空白。`P_AlgorithmCycleTime` 验证了 P 类变量同样可以生成路径。
-390px 视口下 document 宽度仍为 390px，树宽约 2K 时仅关系容器横向滚动。TypeScript、Vite build
-和 oxlint 均通过，lint 仅保留 Expr 与 DataContext 原有的 Fast Refresh 提示。
+390px 视口下 document 宽度仍为 390px，树宽约 2K 时仅关系容器横向滚动。TypeScript 与 Vite
+build 均通过；当时 oxlint 仍有 Expr 与 DataContext 两条 Fast Refresh 提示，已在下一轮消除。
+
+报警影响树第二轮交互优化中，用户发现旁路小点向左单边展开后，鼠标会从原小点中心变成落在展开
+徽标的右边缘，动画过程中容易因细微位移反复触发进入/离开。最终恢复为以小点中心放大，展开后
+提高到图中最高层，允许暂时覆盖邻近节点；命中区域围绕鼠标保持连续，比刻意避让目标节点更稳定。
+
+固定宽度的边表达式标签接入现有 `TruncScroll`：默认省略，悬停时按真实溢出距离匀速向左滚动；
+标签同时提高层级、边框与阴影，避免被节点遮挡。关系图外增加缩放工具栏与独立滚动视口，范围为
+40%～180%，按钮可缩放和恢复 100%，Ctrl/Command + 滚轮以指针为锚点缩放；画布的逻辑尺寸和
+视觉滚动尺寸分离，缩小时不会保留无意义的原始空白。
+
+本轮同时清理 React Fast Refresh lint：`gotoChannel` 移到 `channelNavigation.ts`，DataContext 和
+`useData` 移到 `DataContextStore.ts`，组件文件只导出组件。此前 Expr 与 DataContext 的两条警告
+均消失，oxlint 现在零警告。

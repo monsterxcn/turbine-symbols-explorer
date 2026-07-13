@@ -1,7 +1,5 @@
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -10,6 +8,7 @@ import {
 } from 'react'
 import type { DataSource, ParseFailure, SymbolsDoc } from '../types'
 import { parseSymbolsXml } from './parser'
+import { DataContext } from './DataContextStore'
 
 interface ManifestFile {
   id: string
@@ -17,22 +16,6 @@ interface ManifestFile {
   fileName: string
   url: string
 }
-
-interface DataContextValue {
-  sources: DataSource[]
-  activeId: string | null
-  doc: SymbolsDoc | null
-  loading: boolean
-  /** 加载/切换数据源过程中的致命错误 */
-  loadError: ParseFailure | null
-  /** 最近一次上传失败的信息（用于弹窗提示） */
-  uploadError: ParseFailure | null
-  dismissUploadError: () => void
-  selectSource: (id: string) => void
-  uploadFile: (file: File) => Promise<boolean>
-}
-
-const DataContext = createContext<DataContextValue | null>(null)
 
 const STORAGE_KEY = 'symbols-explorer.activeSource'
 
@@ -200,10 +183,4 @@ export function DataProvider({ children }: { children: ReactNode }) {
   )
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>
-}
-
-export function useData(): DataContextValue {
-  const ctx = useContext(DataContext)
-  if (!ctx) throw new Error('useData must be used within DataProvider')
-  return ctx
 }

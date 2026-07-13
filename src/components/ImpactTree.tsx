@@ -1,9 +1,10 @@
-import { useMemo, type CSSProperties } from 'react'
+import { useCallback, useMemo, useRef, useState, type CSSProperties, type WheelEvent } from 'react'
 import type { SymbolsDoc } from '../types'
 import { KIND_LABEL, type ImpactCompanion, type ImpactNode } from '../lib/trace'
 import { channelZh } from '../lib/channels'
 import { formatCode } from '../lib/format'
-import { gotoChannel } from './Expr'
+import { gotoChannel } from '../lib/channelNavigation'
+import { IconActualSize, IconZoomIn, IconZoomOut } from './icons'
 import { TruncScroll } from './TruncScroll'
 
 const NODE_WIDTH = 210
@@ -11,6 +12,9 @@ const NODE_HEIGHT = 46
 const X_GAP = 340
 const Y_GAP = 94
 const PADDING = 56
+const MIN_SCALE = 0.4
+const MAX_SCALE = 1.8
+const SCALE_STEP = 0.1
 
 interface LayoutNode {
   id: number
@@ -87,11 +91,6 @@ function layoutImpactTree(root: ImpactNode): ImpactLayout {
     width: PADDING * 2 + NODE_WIDTH + maxDepth * X_GAP,
     height: Math.max(190, maxY + PADDING),
   }
-}
-
-function compactExpression(expression: string): string {
-  const formatted = formatCode(expression).replace(/\s+/g, ' ').trim()
-  return formatted.length > 54 ? `${formatted.slice(0, 52)}…` : formatted
 }
 
 function edgePath(source: LayoutNode, target: LayoutNode): string {
@@ -175,70 +174,142 @@ function CompanionBadge({
 
 export function ImpactTree({ root, doc }: { root: ImpactNode; doc: SymbolsDoc }) {
   const layout = useMemo(() => layoutImpactTree(root), [root])
+  const viewportRef = useRef<HTMLDivElement>(null)
+  const [scale, setScale] = useState(1)
+
+  const updateScale = useCallback((nextScale: number, anchor?: { x: number; y: number }) => {
+    const viewport = viewportRef.current
+    const clamped = Math.min(MAX_SCALE, Math.max(MIN_SCALE, Math.round(nextScale * 10) / 10))
+    if (!viewport || clamped === scale) return
+
+    const rect = viewport.getBoundingClientRect()
+    const anchorX = anchor?.x ?? rect.left + viewport.clientWidth / 2
+    const anchorY = anchor?.y ?? rect.top + viewport.clientHeight / 2
+    const contentX = (viewport.scrollLeft + anchorX - rect.left) / scale
+    const contentY = (viewport.scrollTop + anchorY - rect.top) / scale
+    setScale(clamped)
+
+    requestAnimationFrame(() => {
+      viewport.scrollLeft = contentX * clamped - (anchorX - rect.left)
+      viewport.scrollTop = contentY * clamped - (anchorY - rect.top)
+    })
+  }, [scale])
+
+  const handleWheel = (event: WheelEvent<HTMLDivElement>) => {
+    if (!event.ctrlKey && !event.metaKey) return
+    event.preventDefault()
+    updateScale(scale + (event.deltaY < 0 ? SCALE_STEP : -SCALE_STEP), {
+      x: event.clientX,
+      y: event.clientY,
+    })
+  }
+
+  const scaledWidth = layout.width * scale
+  const scaledHeight = layout.height * scale
   if (root.children.length === 0) return null
 
   return (
-    <div className="impact-tree-wrap">
-      <div className="impact-tree" style={{ width: layout.width, height: layout.height }}>
-        <svg className="impact-lines" width={layout.width} height={layout.height} aria-hidden>
-          <defs>
-            <marker id="impact-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M 0 0 L 10 5 L 0 10 z" />
-            </marker>
-          </defs>
-          {layout.edges.map((edge) => (
-            <path
-              key={`${edge.source.id}-${edge.target.id}`}
-              className={`impact-edge ${kindClass(edge.target.node.kind)}`}
-              d={edgePath(edge.source, edge.target)}
-              markerEnd="url(#impact-arrow)"
-            />
-          ))}
-          {layout.nodes.flatMap((target) =>
-            target.node.companionInputs.map((companion, index) => {
-              const position = companionPosition(index, target)
-              const tx = target.x - NODE_WIDTH / 2 - 7
-              const bend = Math.max(18, (tx - position.x) * 0.5)
-              return (
+    <div className="impact-tree-shell">
+      <div className="impact-tree-toolbar" aria-label="报警影响路径缩放">
+        <button
+          type="button"
+          onClick={() => updateScale(scale - SCALE_STEP)}
+          disabled={scale <= MIN_SCALE}
+          title="缩小"
+          aria-label="缩小报警影响路径"
+        >
+          <IconZoomOut />
+        </button>
+        <button
+          type="button"
+          className="impact-scale-value"
+          onClick={() => updateScale(1)}
+          title="恢复 100%"
+          aria-label={`恢复原始大小，当前 ${Math.round(scale * 100)}%`}
+        >
+          <IconActualSize />
+          <span>{Math.round(scale * 100)}%</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => updateScale(scale + SCALE_STEP)}
+          disabled={scale >= MAX_SCALE}
+          title="放大"
+          aria-label="放大报警影响路径"
+        >
+          <IconZoomIn />
+        </button>
+      </div>
+      <div className="impact-tree-wrap" ref={viewportRef} onWheel={handleWheel}>
+        <div className="impact-tree-stage" style={{ width: scaledWidth, height: scaledHeight }}>
+          <div
+            className="impact-tree"
+            style={{
+              width: layout.width,
+              height: layout.height,
+              transform: `scale(${scale})`,
+            }}
+          >
+            <svg className="impact-lines" width={layout.width} height={layout.height} aria-hidden>
+              <defs>
+                <marker id="impact-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 0 L 10 5 L 0 10 z" />
+                </marker>
+              </defs>
+              {layout.edges.map((edge) => (
                 <path
-                  key={`${target.id}-${companion.name}-${index}`}
-                  className={`impact-companion-edge ${kindClass(companion.kind)}`}
-                  d={`M ${position.x} ${position.y} C ${position.x + bend} ${position.y}, ${tx - bend} ${target.y}, ${tx} ${target.y}`}
+                  key={`${edge.source.id}-${edge.target.id}`}
+                  className={`impact-edge ${kindClass(edge.target.node.kind)}`}
+                  d={edgePath(edge.source, edge.target)}
                   markerEnd="url(#impact-arrow)"
                 />
+              ))}
+              {layout.nodes.flatMap((target) =>
+                target.node.companionInputs.map((companion, index) => {
+                  const position = companionPosition(index, target)
+                  const tx = target.x - NODE_WIDTH / 2 - 7
+                  const bend = Math.max(18, (tx - position.x) * 0.5)
+                  return (
+                    <path
+                      key={`${target.id}-${companion.name}-${index}`}
+                      className={`impact-companion-edge ${kindClass(companion.kind)}`}
+                      d={`M ${position.x} ${position.y} C ${position.x + bend} ${position.y}, ${tx - bend} ${target.y}, ${tx} ${target.y}`}
+                      markerEnd="url(#impact-arrow)"
+                    />
+                  )
+                }),
+              )}
+            </svg>
+
+            {layout.edges.map((edge) => {
+              if (!edge.expression) return null
+              const sx = edge.source.x + NODE_WIDTH / 2
+              const tx = edge.target.x - NODE_WIDTH / 2
+              return (
+                <code
+                  key={`label-${edge.source.id}-${edge.target.id}`}
+                  className="impact-expression"
+                  style={{ left: (sx + tx) / 2, top: (edge.source.y + edge.target.y) / 2 }}
+                >
+                  <TruncScroll text={formatCode(edge.expression).replace(/\s+/g, ' ').trim()} />
+                </code>
               )
-            }),
-          )}
-        </svg>
+            })}
 
-        {layout.edges.map((edge) => {
-          if (!edge.expression) return null
-          const sx = edge.source.x + NODE_WIDTH / 2
-          const tx = edge.target.x - NODE_WIDTH / 2
-          return (
-            <code
-              key={`label-${edge.source.id}-${edge.target.id}`}
-              className="impact-expression"
-              style={{ left: (sx + tx) / 2, top: (edge.source.y + edge.target.y) / 2 }}
-              title={formatCode(edge.expression)}
-            >
-              {compactExpression(edge.expression)}
-            </code>
-          )
-        })}
-
-        {layout.nodes.map((item) => <ImpactNodeBadge key={item.id} item={item} doc={doc} />)}
-        {layout.nodes.flatMap((target) =>
-          target.node.companionInputs.map((companion, index) => (
-            <CompanionBadge
-              key={`${target.id}-${companion.name}-${index}`}
-              companion={companion}
-              target={target}
-              index={index}
-              doc={doc}
-            />
-          )),
-        )}
+            {layout.nodes.map((item) => <ImpactNodeBadge key={item.id} item={item} doc={doc} />)}
+            {layout.nodes.flatMap((target) =>
+              target.node.companionInputs.map((companion, index) => (
+                <CompanionBadge
+                  key={`${target.id}-${companion.name}-${index}`}
+                  companion={companion}
+                  target={target}
+                  index={index}
+                  doc={doc}
+                />
+              )),
+            )}
+          </div>
+        </div>
       </div>
     </div>
   )

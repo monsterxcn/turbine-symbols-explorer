@@ -3,8 +3,8 @@ import type { SymbolsDoc } from '../types'
 import { buildStateConstIndex, channelKind } from '../lib/trace'
 import { goto } from '../lib/router'
 import { stateZh } from '../lib/zh'
+import { gotoChannel } from '../lib/channelNavigation'
 import { EngineeringValue } from './EngineeringValue'
-import { channelRouteSegments } from '../lib/channels'
 
 const stateConstCache = new WeakMap<SymbolsDoc, Map<string, { machine: string; state: string }>>()
 
@@ -26,16 +26,6 @@ function refToChannel(id: string, doc: SymbolsDoc): string | null {
   }
   if (doc.channelIndex.has(id)) return id
   return null
-}
-
-/** 点击表达式内的引用跳转到对应页面 */
-export function gotoChannel(name: string, doc: SymbolsDoc) {
-  if (channelKind(name) === 'alarm') {
-    const cat = doc.channelIndex.get(name)?.AlarmCategory || '未分类'
-    goto('alarms', cat, name)
-  } else {
-    goto('params', ...channelRouteSegments(name))
-  }
 }
 
 interface Props {

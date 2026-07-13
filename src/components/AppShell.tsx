@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { NAV_ITEMS, type NavPath } from '../lib/zh'
-import { useData } from '../lib/DataContext'
+import { useData } from '../lib/DataContextStore'
 import { SourceDialog } from './SourceDialog'
 import {
   IconAlert,

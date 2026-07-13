@@ -2705,16 +2705,70 @@ main.app-main {
 }
 
 /* 当前变量到报警的因果树：SVG 连线 + HTML 变量徽标 */
+.impact-tree-shell {
+  position: relative;
+}
+
+.impact-tree-toolbar {
+  position: sticky;
+  top: 8px;
+  z-index: 8;
+  width: max-content;
+  margin: 0 8px 6px auto;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--radius-s);
+  background: color-mix(in srgb, var(--md-surface-container-high) 94%, transparent);
+  box-shadow: var(--md-shadow-1);
+}
+
+.impact-tree-toolbar button {
+  width: 32px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  color: var(--md-on-surface-variant);
+  transition: color 0.18s, background 0.18s;
+}
+
+.impact-tree-toolbar button:hover:not(:disabled) {
+  background: var(--md-surface-container-highest);
+  color: var(--md-on-surface);
+}
+
+.impact-tree-toolbar button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.impact-tree-toolbar .impact-scale-value {
+  width: 72px;
+  display: flex;
+  gap: 5px;
+  border-inline: 1px solid var(--md-outline-variant);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
 .impact-tree-wrap {
-  overflow-x: auto;
-  overflow-y: hidden;
+  max-height: min(72vh, 720px);
+  overflow: auto;
+  overscroll-behavior: contain;
   padding: 10px 6px 8px;
 }
 
-.impact-tree {
+.impact-tree-stage {
   position: relative;
   min-width: 100%;
-  margin: 0 auto;
+}
+
+.impact-tree {
+  position: absolute;
+  inset: 0 auto auto 0;
+  transform-origin: 0 0;
+  transition: transform 0.18s cubic-bezier(0.2, 0, 0, 1);
 }
 
 .impact-lines {
@@ -2745,9 +2799,8 @@ main.app-main {
 .impact-expression {
   position: absolute;
   z-index: 2;
-  max-width: 190px;
+  width: 190px;
   padding: 3px 7px;
-  overflow: hidden;
   border: 1px solid var(--md-outline-variant);
   border-radius: 8px;
   background: color-mix(in srgb, var(--md-surface-container) 94%, transparent);
@@ -2756,9 +2809,19 @@ main.app-main {
   font-family: var(--font-mono);
   font-size: 9px;
   line-height: 1.25;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   transform: translate(-50%, -50%);
+  transition: box-shadow 0.18s, border-color 0.18s, background 0.18s;
+}
+
+.impact-expression:hover {
+  z-index: 10;
+  border-color: var(--md-outline);
+  background: var(--md-surface-container-high);
+  box-shadow: var(--md-shadow-2);
+}
+
+.impact-expression .ts-wrap {
+  width: 100%;
 }
 
 .impact-node,
@@ -2837,7 +2900,6 @@ main.app-main {
     width 0.22s cubic-bezier(0.2, 0, 0, 1),
     height 0.22s cubic-bezier(0.2, 0, 0, 1),
     border-radius 0.22s cubic-bezier(0.2, 0, 0, 1),
-    transform 0.22s cubic-bezier(0.2, 0, 0, 1),
     background 0.18s,
     box-shadow 0.18s;
 }
@@ -2850,6 +2912,7 @@ main.app-main {
 
 .impact-companion:hover,
 .impact-companion:focus-visible {
+  z-index: 9;
   width: 210px;
   height: 46px;
   overflow: hidden;
@@ -2857,7 +2920,7 @@ main.app-main {
   border-radius: var(--radius-s);
   background: var(--md-surface-container-high);
   box-shadow: var(--md-shadow-2);
-  transform: translate(-100%, -50%);
+  transform: translate(-50%, -50%);
 }
 
 .impact-companion:hover > *,

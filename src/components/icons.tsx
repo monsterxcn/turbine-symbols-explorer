@@ -112,3 +112,24 @@ export const IconBuild = ({ size = 34, className }: IconProps) => (
     <path d="M14.7 6.3a4.5 4.5 0 0 0-6 6L3 18l3 3 5.7-5.7a4.5 4.5 0 0 0 6-6L14 13l-3-3 3.7-3.7Z" />
   </svg>
 )
+
+export const IconZoomIn = ({ size = 18, className }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <circle cx="10.5" cy="10.5" r="6.5" />
+    <path d="m15.5 15.5 5 5M10.5 7.5v6M7.5 10.5h6" />
+  </svg>
+)
+
+export const IconZoomOut = ({ size = 18, className }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <circle cx="10.5" cy="10.5" r="6.5" />
+    <path d="m15.5 15.5 5 5M7.5 10.5h6" />
+  </svg>
+)
+
+export const IconActualSize = ({ size = 18, className }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <path d="M8 4H4v4M16 4h4v4M20 16v4h-4M8 20H4v-4" />
+    <circle cx="12" cy="12" r="2.5" />
+  </svg>
+)
