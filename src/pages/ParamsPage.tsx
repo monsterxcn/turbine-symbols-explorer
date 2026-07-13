@@ -28,6 +28,7 @@ import { FilterSummary } from '../components/FilterSummary'
 import { baseEngineeringUnit, displayEngineeringUnit, engineeringValueInfo } from '../lib/units'
 import { describeExpressionEffect } from '../lib/expressionMeaning'
 import { hardwareAddressInfo } from '../lib/hardwareAddress'
+import { ParamEmpty } from '../components/ParamEmpty'
 
 interface Props {
   doc: SymbolsDoc
@@ -151,11 +152,12 @@ function valueRange(channel: Channel, initialField = 'InitialValue'): ReactNode 
   const maximum = engineeringValueInfo(channel.Max || undefined, channel)
   const unit = baseEngineeringUnit(channel)
   const hasRange = Boolean(channel.Min || channel.Max)
-  const primary = `${initial?.raw || '-'}${hasRange ? ` · ${minimum?.raw || '?'} ~ ${maximum?.raw || '?'}` : ''}${unit ? ` ${unit}` : ''}`
+  if (!initial && !hasRange) return <ParamEmpty />
+  const primary = `${initial?.raw || '—'}${hasRange ? ` · ${minimum?.raw || '?'} ~ ${maximum?.raw || '?'}` : ''}${unit ? ` ${unit}` : ''}`
   const displayUnit = initial?.displayUnit || minimum?.displayUnit || maximum?.displayUnit
   const hasConversion = Boolean(initial?.displayValue || minimum?.displayValue || maximum?.displayValue)
   const alternate = hasConversion
-    ? `${initial?.displayValue || initial?.raw || '-'}${hasRange ? ` · ${minimum?.displayValue || minimum?.raw || '?'} ~ ${maximum?.displayValue || maximum?.raw || '?'}` : ''}${displayUnit ? ` ${displayUnit}` : ''}`
+    ? `${initial?.displayValue || initial?.raw || '—'}${hasRange ? ` · ${minimum?.displayValue || minimum?.raw || '?'} ~ ${maximum?.displayValue || maximum?.raw || '?'}` : ''}${displayUnit ? ` ${displayUnit}` : ''}`
     : undefined
   return <EngineeringSwap primary={primary} alternate={alternate} className="pt-value-range" />
 }
@@ -179,7 +181,7 @@ function practicalMeaning(channel: Channel): ReactNode {
     !meaning ||
     names.includes(normalize(meaning)) ||
     (rawDescriptionDuplicatesName && !explicitZhMeaning)
-  ) return <span className="param-empty">-</span>
+  ) return <ParamEmpty />
   return (
     <span className="pt-meaning" title={description.en || undefined}>
       {meaning}
@@ -197,11 +199,13 @@ interface TableColumn {
 function tableColumns(group: ChannelGroup, doc: SymbolsDoc): TableColumn[] {
   const dataType: TableColumn = {
     key: 'type', zh: '类型', en: 'Type',
-    render: (channel) => <span className="pt-type">{channel.DataType || '-'}</span>,
+    render: (channel) => channel.DataType ? <span className="pt-type">{channel.DataType}</span> : <ParamEmpty />,
   }
   const source: TableColumn = {
     key: 'source', zh: '来源', en: 'Source',
-    render: (channel) => <span className="pt-source">{channel.SourceSheet || '-'}:{channel.SourceRow || '-'}</span>,
+    render: (channel) => channel.SourceSheet || channel.SourceRow
+      ? <span className="pt-source">{channel.SourceSheet || '—'}:{channel.SourceRow || '—'}</span>
+      : <ParamEmpty />,
   }
   const initial = (zh = '初值', en = 'Initial Value'): TableColumn => ({
     key: 'value', zh, en, render: (channel) => valueRange(channel),
@@ -228,10 +232,10 @@ function tableColumns(group: ChannelGroup, doc: SymbolsDoc): TableColumn[] {
         {
           key: 'relation', zh: '底层 I/O', en: 'Underlying I/O',
           render: (channel) => {
-            if (!channel.IODataType && !channel.IOBachmannAddress) return <span className="param-empty">-</span>
+            if (!channel.IODataType && !channel.IOBachmannAddress) return <ParamEmpty />
             return (
               <span className="pt-io-relation">
-                {channel.IODataType || '-'} · <HardwareAddressSwap address={channel.IOBachmannAddress} version={doc.meta.version} />
+                {channel.IODataType || '—'} · <HardwareAddressSwap address={channel.IOBachmannAddress} version={doc.meta.version} />
               </span>
             )
           },
@@ -243,11 +247,10 @@ function tableColumns(group: ChannelGroup, doc: SymbolsDoc): TableColumn[] {
         dataType,
         {
           key: 'io-value', zh: '底层 I/O 与初值', en: 'I/O & Initial',
-          render: (channel) => (
-            <span className="pt-io-relation">
-              {[channel.IODataType, channel.IOInitialValue || channel.InitialValue].filter(Boolean).join(' · ')}
-            </span>
-          ),
+          render: (channel) => {
+            const values = [channel.IODataType, channel.IOInitialValue || channel.InitialValue].filter(Boolean)
+            return values.length ? <span className="pt-io-relation">{values.join(' · ')}</span> : <ParamEmpty />
+          },
         },
         { key: 'address', zh: '硬件地址', en: 'Hardware Address', render: (channel) => <HardwareAddressSwap address={channel.IOBachmannAddress} version={doc.meta.version} /> },
         source,
@@ -270,19 +273,19 @@ function tableColumns(group: ChannelGroup, doc: SymbolsDoc): TableColumn[] {
         },
         {
           key: 'level', zh: '报警级别', en: 'Level',
-          render: (channel) => (
+          render: (channel) => channel.AlarmLevel ? (
             <span className={`lvl-badge lvl-${(channel.AlarmLevel || '').toLowerCase()}`} title={responseZh(channel.AlarmLevel)}>
-              {channel.AlarmLevel || '-'}<i>{channel.AlarmLevel ? responseZh(channel.AlarmLevel).replace(/ \(.+\)$/, '') : ''}</i>
+              {channel.AlarmLevel}<i>{responseZh(channel.AlarmLevel).replace(/ \(.+\)$/, '')}</i>
             </span>
-          ),
+          ) : <ParamEmpty />,
         },
         {
           key: 'reset', zh: '复位方式', en: 'Reset',
-          render: (channel) => (
+          render: (channel) => channel.AlarmReset ? (
             <span className={`reset-badge reset-${(channel.AlarmReset || '').toLowerCase()}`}>
-              {channel.AlarmReset || '-'}<i>{ALARM_RESET_ZH[channel.AlarmReset] || ''}</i>
+              {channel.AlarmReset}<i>{ALARM_RESET_ZH[channel.AlarmReset] || ''}</i>
             </span>
-          ),
+          ) : <ParamEmpty />,
         },
         source,
       ]
@@ -298,14 +301,14 @@ function detailRows(channel: Channel, doc: SymbolsDoc): DetailRow[] {
   const rows: DetailRow[] = []
   const push = (key: string, label: string, value: ReactNode, meaning: ReactNode, en?: string) =>
     rows.push({ key, label, en, value, meaning })
-  push('DataType', '数据类型', <span className="pt-type">{channel.DataType || '-'}</span>, `当前变量按 ${channel.DataType || '未指定'} 类型存储和参与运算`, 'Data Type')
+  push('DataType', '数据类型', channel.DataType ? <span className="pt-type">{channel.DataType}</span> : <ParamEmpty />, `当前变量按 ${channel.DataType || '未指定'} 类型存储和参与运算`, 'Data Type')
   push(
     'InitialValue',
     channel.Name?.startsWith('P_') ? '默认定值' : '初始值',
     <EngineeringValue value={channel.InitialValue} channel={channel} />,
     channel.Name?.startsWith('P_')
-      ? `程序表默认将 ${channel.Name} 设为 ${channel.InitialValue || '-'}；现场定值可在权限允许时修改`
-      : `控制器启动或按复位条件重置时，将 ${channel.Name} 初始化为 ${channel.InitialValue || '-'}`,
+      ? `程序表默认将 ${channel.Name} 设为 ${channel.InitialValue || '—'}；现场定值可在权限允许时修改`
+      : `控制器启动或按复位条件重置时，将 ${channel.Name} 初始化为 ${channel.InitialValue || '—'}`,
     'Initial Value',
   )
   if (channel.Min || channel.Max) {
@@ -406,7 +409,13 @@ function detailRows(channel: Channel, doc: SymbolsDoc): DetailRow[] {
   if (channel.Commissioning1commens) push('Commissioning1commens', '调试备注', channel.Commissioning1commens, '程序表为现场调试阶段保留的补充说明', 'Commissioning Note')
   if (channel.TestValue) push('TestValue', '测试值', channel.TestValue, '调试或测试模式下用于验证当前通道的预设值', 'Test Value')
   if (channel.IsAutogenerated) push('IsAutogenerated', '自动生成', channel.IsAutogenerated, '该通道是否由程序表工具根据其他配置自动生成', 'Autogenerated')
-  if (channel.SourceSheet || channel.SourceRow) push('Source', '源表 / 源行', `${channel.SourceSheet || '-'} / 第 ${channel.SourceRow || '-'} 行`, '回到原始程序表定位该通道定义的位置', 'Source')
+  if (channel.SourceSheet || channel.SourceRow) push(
+    'Source',
+    '源表 / 源行',
+    <>{channel.SourceSheet || <ParamEmpty />} / 第 {channel.SourceRow || <ParamEmpty />} 行</>,
+    '回到原始程序表定位该通道定义的位置',
+    'Source',
+  )
   return sortDetailRows(rows, channelGroup(channel.Name || ''))
 }
 
@@ -512,7 +521,7 @@ function ParamsBrowser({ doc, group }: { doc: SymbolsDoc; group: ChannelGroup })
                   onClick={() => openChannel(name)}
                 >
                   <td>
-                    <div className="pt-display">{channel.DisplayNameen_GB || channel.Descriptionen_GB || '-'}</div>
+                    <div className="pt-display">{channel.DisplayNameen_GB || channel.Descriptionen_GB || <ParamEmpty />}</div>
                     <div className="pt-name">{name}</div>
                   </td>
                   {columns.map((column) => <td key={column.key} className={`param-col-${column.key}`}>{column.render(channel)}</td>)}
@@ -535,7 +544,7 @@ function ChannelDetail({ doc, name, channel }: { doc: SymbolsDoc; name: string; 
   const description = channelDescription(channel)
   const rows = useMemo(() => detailRows(channel, doc), [channel, doc])
   const alarmTrace = useMemo(() => (group === 'alarm' ? buildTrace(doc, name) : null), [doc, group, name])
-  const impact = useMemo(() => (group === 'input' ? buildAlarmImpact(doc, name) : null), [doc, group, name])
+  const impact = useMemo(() => (group !== 'alarm' ? buildAlarmImpact(doc, name) : null), [doc, group, name])
 
   return (
     <div className="param-detail-wrap">
@@ -581,10 +590,10 @@ function ChannelDetail({ doc, name, channel }: { doc: SymbolsDoc; name: string; 
           <TraceTree root={alarmTrace} doc={doc} />
         </section>
       )}
-      {impact && (
+      {impact && impact.children.length > 0 && (
         <section className="param-relation-section impact-section">
           <h3>报警影响路径 <span>Alarm Impact Paths</span></h3>
-          <p className="relation-note">仅展示从该原始输入出发、最终能够到达报警的因果路径；其他与报警条件并列但不由该输入产生的变量不会混入树中。</p>
+          <p className="relation-note">从当前变量向右展示最终到达报警的因果链；箭头标注下游变量的计算方式，并列参与计算的其他输入默认收为小点，悬停后展开。</p>
           <ImpactTree root={impact} doc={doc} />
         </section>
       )}

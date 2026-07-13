@@ -1,5 +1,6 @@
 import type { Channel } from '../types'
 import { engineeringValueInfo } from '../lib/units'
+import { ParamEmpty } from './ParamEmpty'
 
 export function EngineeringSwap({ primary, alternate, className = '' }: { primary: string; alternate?: string; className?: string }) {
   return (
@@ -12,7 +13,7 @@ export function EngineeringSwap({ primary, alternate, className = '' }: { primar
 
 export function EngineeringValue({ value, channel, showUnit = true }: { value?: string; channel: Channel; showUnit?: boolean }) {
   const info = engineeringValueInfo(value, channel)
-  if (!info) return <span className="param-empty">-</span>
+  if (!info) return <ParamEmpty />
   const primary = `${info.raw}${showUnit && info.baseUnit ? ` ${info.baseUnit}` : ''}`
   const alternate = info.displayValue
     ? `${info.displayValue}${showUnit && info.displayUnit ? ` ${info.displayUnit}` : ''}`

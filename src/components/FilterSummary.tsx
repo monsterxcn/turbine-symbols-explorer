@@ -1,9 +1,10 @@
 import type { Channel, SymbolsDoc } from '../types'
+import { ParamEmpty } from './ParamEmpty'
 import { describeFilter } from '../lib/channels'
 import { Expr } from './Expr'
 
 export function FilterSummary({ channel, doc }: { channel: Channel; doc: SymbolsDoc }) {
-  if (!channel.FilterType) return <span className="param-empty">-</span>
+  if (!channel.FilterType) return <ParamEmpty />
   return (
     <span className="filter-summary" title={describeFilter(channel.FilterType)} onClick={(event) => event.stopPropagation()}>
       <span>{channel.FilterType}</span>

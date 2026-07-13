@@ -1,5 +1,6 @@
 import { EngineeringSwap } from './EngineeringValue'
 import { hardwareAddressInfo } from '../lib/hardwareAddress'
+import { ParamEmpty } from './ParamEmpty'
 
 export function HardwareAddressSwap({
   address,
@@ -11,7 +12,7 @@ export function HardwareAddressSwap({
   className?: string
 }) {
   const info = hardwareAddressInfo(address, version)
-  if (!info) return <span className="param-empty">-</span>
+  if (!info) return <ParamEmpty />
   return (
     <EngineeringSwap
       primary={info.programAddress}

@@ -2344,7 +2344,6 @@ main.app-main {
     sans-serif;
 }
 
-.param-table td:not(:first-child):not(:last-child) .param-empty,
 .param-table td:not(:first-child):not(:last-child) .filter-argument,
 .param-table td:not(:first-child):not(:last-child) .filter-argument .expr-link {
   color: inherit;
@@ -2695,6 +2694,7 @@ main.app-main {
 
 .param-empty {
   color: var(--md-outline);
+  font-family: system-ui, sans-serif;
 }
 
 .relation-note {
@@ -2704,64 +2704,69 @@ main.app-main {
   line-height: 1.5;
 }
 
-/* 原始输入向上游报警分叉的反向依赖树 */
+/* 当前变量到报警的因果树：SVG 连线 + HTML 变量徽标 */
 .impact-tree-wrap {
   overflow-x: auto;
-  padding: 10px 6px 4px;
+  overflow-y: hidden;
+  padding: 10px 6px 8px;
 }
 
 .impact-tree {
-  min-width: max-content;
-  display: flex;
-  justify-content: center;
-}
-
-.impact-branch {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+  min-width: 100%;
+  margin: 0 auto;
 }
 
-.impact-children {
-  position: relative;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 16px;
-  padding: 0 8px 24px;
-}
-
-.impact-children::before {
-  content: '';
+.impact-lines {
   position: absolute;
-  left: 10%;
-  right: 10%;
-  bottom: 12px;
-  border-bottom: 1px solid var(--md-outline);
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
 }
 
-.impact-children::after {
-  content: '';
+.impact-lines marker path {
+  fill: var(--md-outline);
+}
+
+.impact-edge,
+.impact-companion-edge {
+  fill: none;
+  stroke: var(--md-outline);
+  stroke-width: 1.35;
+  opacity: 0.72;
+}
+
+.impact-companion-edge {
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  opacity: 0.5;
+}
+
+.impact-expression {
   position: absolute;
-  left: 50%;
-  bottom: 0;
-  height: 12px;
-  border-left: 1px solid var(--md-outline);
+  z-index: 2;
+  max-width: 190px;
+  padding: 3px 7px;
+  overflow: hidden;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--md-surface-container) 94%, transparent);
+  box-shadow: var(--md-shadow-1);
+  color: var(--md-on-surface-variant);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
 }
 
-.impact-children > .impact-branch::after {
-  content: '';
+.impact-node,
+.impact-companion {
   position: absolute;
-  left: 50%;
-  bottom: -12px;
-  height: 12px;
-  border-left: 1px solid var(--md-outline);
-}
-
-.impact-node {
+  z-index: 3;
   width: 210px;
-  min-height: 42px;
+  height: 46px;
   display: flex;
   align-items: stretch;
   overflow: hidden;
@@ -2770,6 +2775,14 @@ main.app-main {
   box-shadow: var(--md-shadow-1);
   color: var(--md-on-surface-variant);
   text-align: left;
+  transform: translate(-50%, -50%);
+  transition: box-shadow 0.18s, background 0.18s;
+}
+
+.impact-node:hover,
+.impact-node.root {
+  background: color-mix(in srgb, currentColor 7%, var(--md-surface-container-high));
+  box-shadow: var(--md-shadow-2);
 }
 
 .impact-kind {
@@ -2811,6 +2824,49 @@ main.app-main {
   font-size: 9px;
 }
 
+.impact-companion {
+  z-index: 4;
+  width: 12px;
+  height: 12px;
+  overflow: visible;
+  border: 2px solid var(--md-surface-container);
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: var(--md-shadow-1);
+  transition:
+    width 0.22s cubic-bezier(0.2, 0, 0, 1),
+    height 0.22s cubic-bezier(0.2, 0, 0, 1),
+    border-radius 0.22s cubic-bezier(0.2, 0, 0, 1),
+    transform 0.22s cubic-bezier(0.2, 0, 0, 1),
+    background 0.18s,
+    box-shadow 0.18s;
+}
+
+.impact-companion > * {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+
+.impact-companion:hover,
+.impact-companion:focus-visible {
+  width: 210px;
+  height: 46px;
+  overflow: hidden;
+  border: none;
+  border-radius: var(--radius-s);
+  background: var(--md-surface-container-high);
+  box-shadow: var(--md-shadow-2);
+  transform: translate(-100%, -50%);
+}
+
+.impact-companion:hover > *,
+.impact-companion:focus-visible > * {
+  opacity: 1;
+  pointer-events: auto;
+  transition-delay: 0.08s;
+}
+
 .impact-node.k-alarm { color: #c2185b; }
 .impact-node.k-param { color: var(--md-primary); }
 .impact-node.k-derived { color: #7c4dff; }
@@ -2818,6 +2874,13 @@ main.app-main {
 .impact-node.k-raw { color: #00796b; }
 .impact-node.k-state { color: #188038; }
 .impact-node.k-user { color: #b45309; }
+.impact-companion.k-alarm { color: #c2185b; }
+.impact-companion.k-param { color: var(--md-primary); }
+.impact-companion.k-derived { color: #7c4dff; }
+.impact-companion.k-calc,
+.impact-companion.k-raw { color: #00796b; }
+.impact-companion.k-state { color: #188038; }
+.impact-companion.k-user { color: #b45309; }
 
 @media (prefers-color-scheme: dark) {
   .impact-node.k-alarm { color: #f48fb1; }
@@ -2826,6 +2889,12 @@ main.app-main {
   .impact-node.k-raw { color: #4dd0c4; }
   .impact-node.k-state { color: #81c995; }
   .impact-node.k-user { color: #fcad70; }
+  .impact-companion.k-alarm { color: #f48fb1; }
+  .impact-companion.k-derived { color: #b39dff; }
+  .impact-companion.k-calc,
+  .impact-companion.k-raw { color: #4dd0c4; }
+  .impact-companion.k-state { color: #81c995; }
+  .impact-companion.k-user { color: #fcad70; }
 }
 
 @media (max-width: 700px) {

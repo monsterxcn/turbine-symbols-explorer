@@ -105,13 +105,13 @@ export function channelSummary(channel: Channel, group: ChannelGroup): string {
       return channel.BachmannAddress || '未配置硬件地址'
     case 'calcInput':
     case 'calcOutput':
-      return channel.IOBachmannAddress || channel.CalibrationExpression || channel.OCalibrationExpression || '-'
+      return channel.IOBachmannAddress || channel.CalibrationExpression || channel.OCalibrationExpression || '—'
     case 'derived':
       return channel.FilterType
         ? `${channel.FilterType}${channel.TimeParameter ? ` (${channel.TimeParameter})` : ''}`
-        : channel.Expression || '-'
+        : channel.Expression || '—'
     case 'alarm':
-      return `${channel.AlarmLevel || '-'} · ${channel.AlarmReset || '-'} · ${channel.AlarmCategory || '-'}`
+      return `${channel.AlarmLevel || '—'} · ${channel.AlarmReset || '—'} · ${channel.AlarmCategory || '—'}`
     default:
       return engineeringValueText(channel.InitialValue, channel)
   }

@@ -87,9 +87,19 @@ export interface ImpactNode {
   name: string
   kind: ChannelKind
   channel?: Channel
+  /** 从父节点到当前节点所采用的定义表达式 */
+  viaExpression?: string
+  /** 与父节点共同参与当前节点计算、但不属于主因果链的输入 */
+  companionInputs: ImpactCompanion[]
   children: ImpactNode[]
   cycle?: boolean
   truncated?: boolean
+}
+
+export interface ImpactCompanion {
+  name: string
+  kind: ChannelKind
+  channel?: Channel
 }
 
 const MAX_DEPTH = 7
@@ -142,18 +152,30 @@ export function buildTrace(doc: SymbolsDoc, rootName: string): TraceNode {
 
 /** 构建反向引用图，只保留最终能够到达 A_ 报警通道的下游路径。 */
 export function buildAlarmImpact(doc: SymbolsDoc, rootName: string): ImpactNode {
-  const downstream = new Map<string, Set<string>>()
+  const downstream = new Map<string, Map<string, string>>()
+  const impactExpressions = (channel: Channel): string[] => [
+    channel.AlarmCondition,
+    channel.Expression,
+    channel.CalibrationExpression,
+    channel.OCalibrationExpression,
+    channel.HysteresisSwitchOnCondition,
+    channel.HysteresisSwitchOffCondition,
+  ].filter((value): value is string => Boolean(value))
+
   for (const channel of doc.channels) {
     const name = channel.Name
     if (!name) continue
-    const expression = definingExpression(channel)?.expr
-    for (const ref of extractRefs(expression, doc)) {
-      let targets = downstream.get(ref)
-      if (!targets) {
-        targets = new Set()
-        downstream.set(ref, targets)
+    for (const expression of impactExpressions(channel)) {
+      for (const ref of extractRefs(expression, doc)) {
+        let targets = downstream.get(ref)
+        if (!targets) {
+          targets = new Map()
+          downstream.set(ref, targets)
+        }
+        const previous = targets.get(name)
+        if (!previous) targets.set(name, expression)
+        else if (!previous.includes(expression)) targets.set(name, `${previous}\n或: ${expression}`)
       }
-      targets.add(name)
     }
   }
 
@@ -165,18 +187,37 @@ export function buildAlarmImpact(doc: SymbolsDoc, rootName: string): ImpactNode 
     if (visiting.has(name)) return false
     const nextVisiting = new Set(visiting)
     nextVisiting.add(name)
-    const reaches = [...(downstream.get(name) ?? [])].some((next) => canReachAlarm(next, nextVisiting))
+    const reaches = [...(downstream.get(name)?.keys() ?? [])].some((next) => canReachAlarm(next, nextVisiting))
     reachMemo.set(name, reaches)
     return reaches
   }
 
-  const build = (name: string, path: Set<string>, depth: number): ImpactNode => {
+  const build = (
+    name: string,
+    path: Set<string>,
+    depth: number,
+    viaExpression?: string,
+    sourceName?: string,
+  ): ImpactNode => {
+    const companionInputs = viaExpression
+      ? extractRefs(viaExpression, doc)
+          .filter((ref) => ref !== sourceName && ref !== name)
+          .map((ref) => ({
+            name: ref,
+            kind: channelKind(ref),
+            channel: doc.channelIndex.get(ref),
+          }))
+      : []
     const node: ImpactNode = {
       name,
       kind: channelKind(name),
       channel: doc.channelIndex.get(name),
+      viaExpression,
+      companionInputs,
       children: [],
     }
+    // 报警是影响路径的最终结果，不再继续追踪“哪些变量又引用了该报警”。
+    if (name.startsWith('A_')) return node
     if (path.has(name)) {
       node.cycle = true
       return node
@@ -187,14 +228,16 @@ export function buildAlarmImpact(doc: SymbolsDoc, rootName: string): ImpactNode 
     }
     const nextPath = new Set(path)
     nextPath.add(name)
-    const nextNames = [...(downstream.get(name) ?? [])]
-      .filter((next) => canReachAlarm(next, new Set()))
-      .sort((a, b) => {
+    const nextEntries = [...(downstream.get(name)?.entries() ?? [])]
+      .filter(([next]) => canReachAlarm(next, new Set()))
+      .sort(([a], [b]) => {
         const aAlarm = a.startsWith('A_') ? 0 : 1
         const bAlarm = b.startsWith('A_') ? 0 : 1
         return aAlarm - bAlarm || a.localeCompare(b)
       })
-    node.children = nextNames.map((next) => build(next, nextPath, depth + 1))
+    node.children = nextEntries.map(([next, expression]) =>
+      build(next, nextPath, depth + 1, expression, name),
+    )
     return node
   }
 

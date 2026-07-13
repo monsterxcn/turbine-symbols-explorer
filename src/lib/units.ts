@@ -131,6 +131,6 @@ export function engineeringValueInfo(raw: string | undefined, channel: Channel):
 
 export function engineeringValueText(raw: string | undefined, channel: Channel): string {
   const info = engineeringValueInfo(raw, channel)
-  if (!info) return '-'
+  if (!info) return '—'
   return `${info.raw}${info.baseUnit ? ` ${info.baseUnit}` : ''}`
 }
