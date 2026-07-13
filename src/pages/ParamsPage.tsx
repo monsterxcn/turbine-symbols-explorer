@@ -22,10 +22,12 @@ import { TraceTree } from '../components/TraceTree'
 import { ImpactTree } from '../components/ImpactTree'
 import { IconSearch } from '../components/icons'
 import { EngineeringSwap, EngineeringValue } from '../components/EngineeringValue'
+import { HardwareAddressSwap } from '../components/HardwareAddress'
 import { AlarmCategoryBadge } from '../components/AlarmCategoryBadge'
 import { FilterSummary } from '../components/FilterSummary'
 import { baseEngineeringUnit, displayEngineeringUnit, engineeringValueInfo } from '../lib/units'
 import { describeExpressionEffect } from '../lib/expressionMeaning'
+import { hardwareAddressInfo } from '../lib/hardwareAddress'
 
 interface Props {
   doc: SymbolsDoc
@@ -216,7 +218,7 @@ function tableColumns(group: ChannelGroup, doc: SymbolsDoc): TableColumn[] {
       return [
         dataType,
         initial(),
-        { key: 'address', zh: '硬件地址', en: 'Hardware Address', render: (channel) => <span>{channel.BachmannAddress || '-'}</span> },
+        { key: 'address', zh: '硬件地址', en: 'Hardware Address', render: (channel) => <HardwareAddressSwap address={channel.BachmannAddress} version={doc.meta.version} /> },
         source,
       ]
     case 'calcInput':
@@ -226,10 +228,12 @@ function tableColumns(group: ChannelGroup, doc: SymbolsDoc): TableColumn[] {
         {
           key: 'relation', zh: '底层 I/O', en: 'Underlying I/O',
           render: (channel) => {
-            const relation = channel.IODataType || channel.IOBachmannAddress
-              ? `${channel.IODataType || '-'} · ${channel.IOBachmannAddress || '-'}`
-              : '-'
-            return <span className="pt-io-relation">{relation}</span>
+            if (!channel.IODataType && !channel.IOBachmannAddress) return <span className="param-empty">-</span>
+            return (
+              <span className="pt-io-relation">
+                {channel.IODataType || '-'} · <HardwareAddressSwap address={channel.IOBachmannAddress} version={doc.meta.version} />
+              </span>
+            )
           },
         },
         source,
@@ -245,7 +249,7 @@ function tableColumns(group: ChannelGroup, doc: SymbolsDoc): TableColumn[] {
             </span>
           ),
         },
-        { key: 'address', zh: '硬件地址', en: 'Hardware Address', render: (channel) => <span>{channel.IOBachmannAddress || '-'}</span> },
+        { key: 'address', zh: '硬件地址', en: 'Hardware Address', render: (channel) => <HardwareAddressSwap address={channel.IOBachmannAddress} version={doc.meta.version} /> },
         source,
       ]
     case 'derived':
@@ -315,13 +319,13 @@ function detailRows(channel: Channel, doc: SymbolsDoc): DetailRow[] {
   }
   if (channel.DisplayUnits) push('DisplayUnits', '显示单位', displayEngineeringUnit(channel.DisplayUnits), `HMI 将 ${channel.Name} 换算并显示为 ${displayEngineeringUnit(channel.DisplayUnits)}`, 'Display Units')
   if (channel.BachmannAddress || channel.IOBachmannAddress) {
+    const address = channel.BachmannAddress || channel.IOBachmannAddress
+    const hardware = hardwareAddressInfo(address, doc.meta.version)
     push(
       'Address',
       '巴赫曼地址',
-      channel.BachmannAddress || channel.IOBachmannAddress,
-      channel.BachmannAddress
-        ? `${channel.Name} 直接读取或写入巴赫曼硬件通道 ${channel.BachmannAddress}`
-        : `${channel.Name} 由底层 I/O 通道 ${channel.IOBachmannAddress} 提供或输出`,
+      <HardwareAddressSwap address={address} version={doc.meta.version} />,
+      `${channel.Name} ${channel.BachmannAddress ? '直接读取或写入' : '由底层 I/O 提供或输出于'}程序通道 ${address}${hardware?.wiringAddress ? `，对应实际接线 ${hardware.wiringAddress}` : ''}`,
       'Bachmann Address',
     )
   }

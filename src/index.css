@@ -2512,6 +2512,22 @@ main.app-main {
   filter: blur(0);
 }
 
+.hardware-address {
+  max-width: 100%;
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.hardware-address .engineering-alternate {
+  color: #00796b;
+}
+
+@media (prefers-color-scheme: dark) {
+  .hardware-address .engineering-alternate {
+    color: #6bcbbb;
+  }
+}
+
 .pt-type {
   display: inline-block;
   padding: 2px 7px;

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { SymbolsDoc } from '../types'
 import { KIND_LABEL, type TraceNode } from '../lib/trace'
 import { composeZh } from '../lib/zh'
@@ -8,6 +8,7 @@ import { TruncScroll } from './TruncScroll'
 import { IconChevronDown } from './icons'
 import { engineeringValueInfo, engineeringValueText } from '../lib/units'
 import { FilterSummary } from './FilterSummary'
+import { HardwareAddressSwap } from './HardwareAddress'
 
 /** 通道名去前缀后的中文合成名 */
 function channelZh(name: string, doc: SymbolsDoc): string {
@@ -21,7 +22,7 @@ function channelZh(name: string, doc: SymbolsDoc): string {
 function NodeMeta({ node, doc }: { node: TraceNode; doc: SymbolsDoc }) {
   const ch = node.channel
   if (!ch) return <span className="tt-meta miss">未在文件中找到该通道</span>
-  const bits: string[] = []
+  const bits: ReactNode[] = []
   const displayValues: string[] = []
   if (node.kind === 'param') {
     bits.push(`默认值 ${engineeringValueText(ch.InitialValue, ch)}`)
@@ -31,7 +32,7 @@ function NodeMeta({ node, doc }: { node: TraceNode; doc: SymbolsDoc }) {
       if (display) displayValues.push(display)
     }
   } else {
-    if (node.address) bits.push(`巴赫曼地址 ${node.address}`)
+    if (node.address) bits.push(<span>巴赫曼地址 <HardwareAddressSwap address={node.address} version={doc.meta.version} /></span>)
     if (ch.FilterType) bits.push('FILTER')
     if (!node.expression && !node.address && ch.InitialValue) bits.push(`初始值 ${ch.InitialValue}`)
   }
@@ -39,7 +40,7 @@ function NodeMeta({ node, doc }: { node: TraceNode; doc: SymbolsDoc }) {
   return (
     <span className="tt-meta" title={displayValues.length ? `显示单位换算：${displayValues.join(' / ')}` : undefined}>
       {bits.map((bit, index) => (
-        <span key={`${bit}-${index}`}>
+        <span key={index}>
           {index > 0 && ' · '}
           {bit === 'FILTER' ? <><span>滤波 </span><FilterSummary channel={ch} doc={doc} /></> : bit}
         </span>
