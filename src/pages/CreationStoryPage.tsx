@@ -29,12 +29,12 @@ export function CreationStoryPage() {
         <span className="story-kicker">Hidden Conversation</span>
         <h1>这个网站是怎样长出来的</h1>
         <p>从 Fable5 打下地基，到 GPT5.6 接棒迭代，初夏阳光一直把每个细节磨到顺手。</p>
-        <div className="story-people" aria-label="Fable5（AI） + GPT5.6（AI） × 初夏阳光（Creator）">
-          <span><Avatar speaker="fable5" /><b>Fable5</b><small>（AI）</small></span>
+        <div className="story-people" aria-label="Fable5AI + GPT5.6AI × 初夏阳光Creator">
+          <span><Avatar speaker="fable5" /><b>Fable5</b><small>AI</small></span>
           <i>+</i>
-          <span><Avatar speaker="ai" /><b>GPT5.6</b><small>（AI）</small></span>
+          <span><Avatar speaker="ai" /><b>GPT5.6</b><small>AI</small></span>
           <i>×</i>
-          <span><Avatar speaker="chuxia" /><b>初夏阳光</b><small>（Creator）</small></span>
+          <span><Avatar speaker="chuxia" /><b>初夏阳光</b><small>Creator</small></span>
         </div>
       </header>
 
