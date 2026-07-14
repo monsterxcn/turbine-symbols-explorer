@@ -22,6 +22,27 @@ function Router() {
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
 
+  // 全局搜索快捷键：任意页面 Ctrl/Cmd+K；非输入状态下按 /
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      const typing =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        Boolean(target?.isContentEditable)
+      const hotkey =
+        ((e.key === 'k' || e.key === 'K') && (e.ctrlKey || e.metaKey)) ||
+        (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey)
+      if (!hotkey) return
+      e.preventDefault()
+      goto('search')
+      // 已在搜索页时 hash 不变，主动请求聚焦输入框
+      window.setTimeout(() => window.dispatchEvent(new Event('pts-search-focus')), 40)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
   const navigate = useCallback((p: NavPath) => goto(p), [])
 
   let content

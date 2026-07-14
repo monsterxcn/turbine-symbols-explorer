@@ -133,3 +133,30 @@ export const IconActualSize = ({ size = 18, className }: IconProps) => (
     <circle cx="12" cy="12" r="2.5" />
   </svg>
 )
+
+export const IconSparkle = ({ size = 18, className }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <path d="M12 3.5c.7 3.6 2.4 5.3 6 6-3.6.7-5.3 2.4-6 6-.7-3.6-2.4-5.3-6-6 3.6-.7 5.3-2.4 6-6Z" />
+    <path d="M18.8 14.8c.35 1.8 1.2 2.65 3 3-1.8.35-2.65 1.2-3 3-.35-1.8-1.2-2.65-3-3 1.8-.35 2.65-1.2 3-3Z" />
+  </svg>
+)
+
+export const IconSettings = ({ size = 18, className }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <circle cx="12" cy="12" r="3.2" />
+    <path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.85 1.85M16.65 16.65l1.85 1.85M18.5 5.5l-1.85 1.85M7.35 16.65 5.5 18.5" />
+  </svg>
+)
+
+export const IconRefresh = ({ size = 16, className }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <path d="M20 12a8 8 0 1 1-2.34-5.66" />
+    <path d="M20 3.5V8h-4.5" />
+  </svg>
+)
+
+export const IconStop = ({ size = 14, className }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none" />
+  </svg>
+)

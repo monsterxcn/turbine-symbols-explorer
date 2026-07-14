@@ -6,11 +6,13 @@ import {
   searchEntries,
   snippetAround,
   SECTION_META,
+  type SearchEntry,
   type SearchHit,
   type SearchSection,
 } from '../lib/search'
 import { goto, replaceRoute } from '../lib/router'
-import { IconSearch } from '../components/icons'
+import { IconRefresh, IconSearch, IconSettings, IconSparkle } from '../components/icons'
+import { AiAnswerPanel, AiConfigDialog } from '../components/AiAssistant'
 
 interface Props {
   doc: SymbolsDoc
@@ -22,7 +24,42 @@ const SECTION_ORDER: SearchSection[] = ['state', 'alarm', 'channel']
 /** 每个分区默认展示的条数，其余折叠 */
 const SECTION_LIMIT = 20
 
-/** 高亮文本中命中的关键词 */
+/* ============ 随机示例关键词 ============ */
+
+const FIXED_EXAMPLES = [
+  '超速', '偏航 温度', 'MIO/8', '看门狗', '变桨 电池',
+  '解缆', '直流母线', '安全链', '振动', '编码器',
+]
+
+const sample = <T,>(list: T[]): T => list[Math.floor(Math.random() * list.length)]
+
+const shuffle = <T,>(list: T[]): T[] => {
+  const arr = [...list]
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[arr[i], arr[j]] = [arr[j], arr[i]]
+  }
+  return arr
+}
+
+/** 从真实数据 + 固定池随机抽取示例（每次进入/换一批都不同） */
+function pickExamples(index: SearchEntry[]): string[] {
+  const picked = new Set<string>()
+  const alarms = index.filter((e) => e.section === 'alarm' && e.zh)
+  const states = index.filter((e) => e.section === 'state' && e.zh && e.zh.length <= 8)
+  const channels = index.filter((e) => e.section === 'channel' && e.title.length <= 22)
+  if (alarms.length) picked.add(sample(alarms).zh)
+  if (states.length) picked.add(sample(states).zh)
+  if (channels.length) picked.add(sample(channels).title)
+  for (const example of shuffle(FIXED_EXAMPLES)) {
+    if (picked.size >= 5) break
+    picked.add(example)
+  }
+  return shuffle([...picked]).slice(0, 5)
+}
+
+/* ============ 命中高亮 ============ */
+
 function Highlight({ text, tokens }: { text: string; tokens: string[] }) {
   const pattern = useMemo(() => {
     if (tokens.length === 0) return null
@@ -81,7 +118,8 @@ function SectionBlock({
   tokens: string[]
 }) {
   const [expanded, setExpanded] = useState(false)
-  useEffect(() => setExpanded(false), [tokens.join(' ')])
+  const tokensKey = tokens.join(' ')
+  useEffect(() => setExpanded(false), [tokensKey])
   if (hits.length === 0) return null
   const meta = SECTION_META[section]
   const visible = expanded ? hits : hits.slice(0, SECTION_LIMIT)
@@ -105,24 +143,35 @@ function SectionBlock({
   )
 }
 
+/* ============ 搜索页 ============ */
+
 /**
  * 搜索页。路由即状态：#/search/<query>
- * 按名称、中文、描述与表达式全文检索状态、报警、参数与变量，分区展示结果。
+ * 空查询时搜索框居于页面中部（hero 态）；输入后柔和过渡吸顶，
+ * 下方以渐变与滚动区衔接结果列表。任意页面按 / 或 Ctrl+K 可进入本页。
  */
 export function SearchPage({ doc, params }: Props) {
   const routeQuery = params[0] ?? ''
   const [query, setQuery] = useState(routeQuery)
+  const [aiQuestion, setAiQuestion] = useState('')
+  const [configOpen, setConfigOpen] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const debounceRef = useRef(0)
 
-  // 数据源切换或外部路由变化时同步输入框
+  // 外部路由变化（前进/后退、数据源切换）时同步输入框
   useEffect(() => {
     setQuery(routeQuery)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [routeQuery, doc])
+  }, [routeQuery])
 
+  // 挂载自动聚焦；全局快捷键（/ 或 Ctrl+K）再次触发时也重新聚焦
   useEffect(() => {
     inputRef.current?.focus()
+    const onFocusRequest = () => {
+      inputRef.current?.focus()
+      inputRef.current?.select()
+    }
+    window.addEventListener('pts-search-focus', onFocusRequest)
+    return () => window.removeEventListener('pts-search-focus', onFocusRequest)
   }, [])
 
   const index = useMemo(() => buildSearchIndex(doc), [doc])
@@ -138,6 +187,11 @@ export function SearchPage({ doc, params }: Props) {
     return map
   }, [hits])
 
+  const [examples, setExamples] = useState<string[]>(() => pickExamples(index))
+  useEffect(() => {
+    setExamples(pickExamples(index))
+  }, [index])
+
   const updateQuery = (value: string) => {
     setQuery(value)
     window.clearTimeout(debounceRef.current)
@@ -147,18 +201,19 @@ export function SearchPage({ doc, params }: Props) {
   }
   useEffect(() => () => window.clearTimeout(debounceRef.current), [])
 
+  const askAi = () => {
+    const question = query.trim()
+    if (question) setAiQuestion(question)
+  }
+
   const stateCount = useMemo(
     () => [...doc.states.values()].reduce((n, list) => n + list.length, 0),
     [doc],
   )
-  const alarmCount = useMemo(
-    () => index.filter((e) => e.section === 'alarm').length,
-    [index],
-  )
-  const channelCount = useMemo(
-    () => index.filter((e) => e.section === 'channel').length,
-    [index],
-  )
+  const alarmCount = useMemo(() => index.filter((e) => e.section === 'alarm').length, [index])
+  const channelCount = useMemo(() => index.filter((e) => e.section === 'channel').length, [index])
+
+  const docked = tokens.length > 0 || Boolean(aiQuestion)
 
   return (
     <div className="page page-search">
@@ -167,61 +222,114 @@ export function SearchPage({ doc, params }: Props) {
         <span className="ph-en">Search</span>
         <span className="ph-extra">{doc.meta.version}</span>
       </div>
-
-      <div className="search-bar">
-        <IconSearch size={18} />
-        <input
-          ref={inputRef}
-          value={query}
-          onChange={(e) => updateQuery(e.target.value)}
-          placeholder="搜索状态、报警、参数与变量的名称、描述或表达式…"
-          aria-label="全文搜索"
-          type="search"
-          enterKeyHint="search"
-        />
-        {query && (
-          <button className="search-clear" onClick={() => updateQuery('')} aria-label="清空搜索">
-            ✕
-          </button>
-        )}
+      <div className={`search-hint-wrap${docked ? ' collapsed' : ''}`}>
+        <div className="select-hint">
+          按名称、中文、描述或表达式全文检索状态、报警、参数与变量
+          <span className="sh-en">Full-text search · press / or Ctrl+K anywhere</span>
+        </div>
       </div>
 
-      {tokens.length === 0 ? (
-        <div className="search-empty">
-          <p className="se-zh">输入关键词开始检索，多个关键词以空格分隔（须同时命中）</p>
-          <p className="se-en">Type keywords to search; separate multiple keywords with spaces</p>
-          <div className="search-scope">
-            <span><b>{stateCount}</b> 个状态</span>
-            <span><b>{alarmCount}</b> 条报警</span>
-            <span><b>{channelCount}</b> 个参数变量</span>
-          </div>
-          <div className="search-examples">
-            试试：
-            {['超速', 'YawError', 'P_GetRatedPower', '偏航 温度', 'MIO/8'].map((ex) => (
-              <button key={ex} onClick={() => updateQuery(ex)}>{ex}</button>
-            ))}
-          </div>
-        </div>
-      ) : hits.length === 0 ? (
-        <div className="search-empty">
-          <p className="se-zh">没有匹配 “{query.trim()}” 的结果</p>
-          <p className="se-en">No results — try fewer or different keywords</p>
-        </div>
-      ) : (
-        <div className="search-results">
-          <div className="search-summary">
-            共 {hits.length} 条结果 <span className="en">results</span>
-          </div>
-          {SECTION_ORDER.map((section) => (
-            <SectionBlock
-              key={section}
-              section={section}
-              hits={grouped.get(section) ?? []}
-              tokens={tokens}
+      <div className={`search-body${docked ? ' docked' : ''}`}>
+        <div className="search-hero">
+          <div className="search-bar">
+            <IconSearch size={18} />
+            <input
+              ref={inputRef}
+              value={query}
+              onChange={(e) => updateQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && e.target instanceof HTMLInputElement) askAi()
+              }}
+              placeholder="搜索，或输入问题后按 Enter 问 AI…"
+              aria-label="全文搜索"
+              type="search"
+              enterKeyHint="search"
             />
-          ))}
+            {query && (
+              <button className="search-clear" onClick={() => updateQuery('')} aria-label="清空搜索">
+                ✕
+              </button>
+            )}
+            <button
+              className="search-gear"
+              onClick={() => setConfigOpen(true)}
+              aria-label="AI 问答配置"
+              title="AI 问答配置"
+            >
+              <IconSettings size={16} />
+            </button>
+          </div>
+          <div className={`search-ai-row${docked && query.trim() ? ' visible' : ''}`}>
+            <button className="ai-ask" onClick={askAi}>
+              <IconSparkle size={15} />
+              问 AI：<b>{query.trim()}</b>
+            </button>
+          </div>
         </div>
-      )}
+
+        <div className="search-scroll-area">
+          <div className="search-fade" aria-hidden />
+          <div className="search-scroll">
+            {aiQuestion && (
+              <AiAnswerPanel
+                doc={doc}
+                index={index}
+                question={aiQuestion}
+                onClose={() => setAiQuestion('')}
+                onOpenConfig={() => setConfigOpen(true)}
+              />
+            )}
+
+            {tokens.length === 0 ? (
+              <div className="search-empty">
+                <div className="search-scope">
+                  <span><b>{stateCount}</b> 个状态</span>
+                  <span><b>{alarmCount}</b> 条报警</span>
+                  <span><b>{channelCount}</b> 个参数变量</span>
+                </div>
+                <div className="search-examples">
+                  试试：
+                  {examples.map((example) => (
+                    <button key={example} onClick={() => updateQuery(example)}>{example}</button>
+                  ))}
+                  <button
+                    className="examples-shuffle"
+                    onClick={() => setExamples(pickExamples(index))}
+                    aria-label="换一批示例"
+                    title="换一批"
+                  >
+                    <IconRefresh size={14} />
+                  </button>
+                </div>
+                <p className="se-tip">
+                  也可以直接输入一个问题（如“发电机超速为什么触发”），按 Enter 让 AI 结合程序逻辑解读
+                </p>
+              </div>
+            ) : hits.length === 0 ? (
+              <div className="search-empty">
+                <p className="se-zh">没有匹配 “{query.trim()}” 的结果</p>
+                <p className="se-en">No results — try fewer or different keywords</p>
+              </div>
+            ) : (
+              <div className="search-results">
+                <div className="search-summary">
+                  共 {hits.length} 条结果 <span className="en">results</span>
+                </div>
+                {SECTION_ORDER.map((section) => (
+                  <SectionBlock
+                    key={section}
+                    section={section}
+                    hits={grouped.get(section) ?? []}
+                    tokens={tokens}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {configOpen && <AiConfigDialog onClose={() => setConfigOpen(false)} />}
     </div>
   )
 }
