@@ -244,6 +244,8 @@ export function SearchPage({ doc, params }: Props) {
               aria-label="全文搜索"
               type="search"
               enterKeyHint="search"
+              autoComplete="off"
+              spellCheck={false}
             />
             {query && (
               <button className="search-clear" onClick={() => updateQuery('')} aria-label="清空搜索">

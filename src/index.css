@@ -3644,50 +3644,68 @@ main.app-main {
 
 /* AI 配置弹窗 */
 .modal.ai-config {
-  max-width: 460px;
+  width: min(460px, 100%);
+}
+
+.ai-config .modal-body {
+  padding-top: 10px;
 }
 
 .ai-field {
   display: block;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
 
 .ai-field > span {
   display: block;
   font-size: 12.5px;
   font-weight: 600;
-  margin-bottom: 5px;
+  margin-bottom: 6px;
 }
 
 .ai-field > span small {
+  display: block;
   font-weight: 400;
   font-size: 11px;
   color: var(--md-on-surface-variant);
-  margin-left: 6px;
+  margin-top: 2px;
 }
 
 .ai-field input {
   width: 100%;
-  font: inherit;
-  font-size: 13px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
   color: var(--md-on-surface);
   background: var(--md-surface);
   border: 1px solid var(--md-outline-variant);
   border-radius: var(--radius-s);
-  padding: 8px 12px;
+  padding: 9px 12px;
   outline: none;
-  transition: border-color 0.15s ease;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ai-field input::placeholder {
+  color: var(--md-outline);
 }
 
 .ai-field input:focus {
   border-color: var(--md-primary);
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--md-primary) 18%, transparent);
 }
 
 .ai-config-note {
-  margin: 4px 0 0;
+  margin: 2px 0 0;
   font-size: 11.5px;
   line-height: 1.7;
   color: var(--md-on-surface-variant);
+  background: var(--md-surface-container-high);
+  border-radius: var(--radius-s);
+  padding: 9px 12px;
+}
+
+/* modal-actions 位于 modal-body 内部时抵消双重内边距 */
+.ai-config .modal-actions {
+  padding: 16px 0 0;
 }
 
 .btn.filled {
