@@ -8,6 +8,7 @@ import { ErrorPanel } from './components/SourceDialog'
 import { StateLogicPage } from './pages/StateLogicPage'
 import { AlarmLogicPage } from './pages/AlarmLogicPage'
 import { ParamsPage } from './pages/ParamsPage'
+import { SearchPage } from './pages/SearchPage'
 import { PlaceholderPage } from './pages/PlaceholderPage'
 import { CreationStoryPage } from './pages/CreationStoryPage'
 
@@ -61,14 +62,7 @@ function Router() {
         content = <ParamsPage doc={doc} params={route.segs} />
         break
       case 'search':
-        content = (
-          <PlaceholderPage
-            zh="搜索"
-            en="Search"
-            doc={doc}
-            note="此页将支持按名称、描述、表达式全文检索状态、报警、参数与变量。"
-          />
-        )
+        content = <SearchPage doc={doc} params={route.segs} />
         break
       case 'about':
         content = (

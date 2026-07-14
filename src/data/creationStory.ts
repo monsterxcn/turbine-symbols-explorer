@@ -157,6 +157,14 @@ export const CREATION_STORY: StoryChapter[] = [
   },
   {
     date: '现在',
+    title: '搜索页从占位变成真功能',
+    messages: [
+      { speaker: 'chuxia', text: '在当前节点创建 dev 分支并开始后续开发。先熟悉项目结构，再按你的想法去实现。' },
+      { speaker: 'fable5', text: 'Fable5 回来接棒。dev 分支就绪后，搜索页兑现了占位页的承诺：状态、报警、参数与变量按名称、中文、描述和表达式全文检索；多关键词须同时命中，结果按分区分组、高亮命中片段，点击直达详情。' },
+    ],
+  },
+  {
+    date: '现在',
     title: '从任意变量看见它会影响哪些报警',
     messages: [
       { speaker: 'chuxia', text: '参数页的空值统一成报警列表那种灰色长横杠。所有与 A_ 变量有关的参数都要展示报警影响路径，不应只有 I 类型。' },
