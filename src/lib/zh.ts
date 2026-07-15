@@ -757,6 +757,11 @@ export const ALARM_CATEGORY_ZH: Record<string, { zh: string; note: string }> = {
   Normal: { zh: '运行条件停机', note: '低风速、掉电、解缆等导致停机或禁止启动' },
   Info: { zh: '信息提示', note: '仅提供参考，不影响机组继续正常运行' },
   ReqStop: { zh: '外部请求停机', note: '手动模式、SCADA 指令等外部请求停机' },
+  // —— 倍福(TwinCAT)导出特有分类 ——
+  Warning: { zh: '警告', note: '异常预警提示，不直接触发停机' },
+  EnvStop: { zh: '环境停机', note: '风况、温度等环境条件超限导致的停机' },
+  EleStop: { zh: '电气停机', note: '电网电压、频率等电气条件导致的停机' },
+  TecStop: { zh: '技术停机', note: '维护、测试或技术原因请求的停机' },
 }
 
 /** 报警/超时后果等级代码（依据培训文档术语表） */

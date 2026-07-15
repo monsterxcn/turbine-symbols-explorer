@@ -1,6 +1,6 @@
 # 风机程序表解析 · Turbine Symbols Explorer
 
-解析联合动力风电机组巴赫曼主控 `symbols.xml` 程序表的纯前端网站（无后端依赖）。
+解析联合动力风电机组主控 `symbols.xml` 程序表的纯前端网站（无后端依赖），支持巴赫曼与倍福（TwinCAT）两种导出格式。
 
 ## 技术栈
 

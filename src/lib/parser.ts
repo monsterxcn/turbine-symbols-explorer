@@ -6,6 +6,8 @@ import type {
   StateFilterDef,
   StateNode,
   SymbolsDoc,
+  SymbolTable,
+  SymbolTableRow,
   TransitionRow,
   TranslationEntry,
 } from '../types'
@@ -82,7 +84,7 @@ export function parseSymbolsXml(xmlText: string, fileName = ''): ParseResult {
       `根元素是 <${root.tagName}>，而不是预期的 <Controller>`,
       undefined,
       [
-        '确认这是巴赫曼主控程序表导出的 symbols 文件',
+        '确认这是主控程序表导出的 symbols 文件（巴赫曼或倍福）',
         '检查文件开头第一个标签是否为 <Controller>',
       ],
     )
@@ -90,7 +92,28 @@ export function parseSymbolsXml(xmlText: string, fileName = ''): ParseResult {
 
   const warnings: string[] = []
 
+  // 品牌检测：倍福(TwinCAT)导出带 AMS/任务信息，状态机为嵌套结构
+  const isBeckhoff = Boolean(text(root, 'TwinCATTaskName') || text(root, 'ControllerAmsId'))
+
   // ---------- States ----------
+  // 倍福：状态、转换与过滤器嵌套在 <StateMachines> 中；巴赫曼：平铺在 <States>/<StateFilters> 中
+  const machinesEl = Array.from(root.children).find((c) => c.tagName === 'StateMachines')
+  const beckhoffNested =
+    isBeckhoff &&
+    Boolean(
+      machinesEl &&
+        Array.from(machinesEl.children).some(
+          (m) =>
+            m.tagName === 'StateMachine' &&
+            Array.from(m.children).some((x) => x.tagName === 'Category'),
+        ),
+    )
+
+  const transitions: TransitionRow[] = []
+  const beckhoffFilters: StateFilterDef[] = []
+  if (beckhoffNested) {
+    parseBeckhoffStateMachines(machinesEl!, transitions, beckhoffFilters)
+  } else {
   const statesEl = Array.from(root.children).find((c) => c.tagName === 'States')
   if (!statesEl) {
     return fail('缺少 <States> 区块', undefined, [
@@ -99,7 +122,6 @@ export function parseSymbolsXml(xmlText: string, fileName = ''): ParseResult {
     ])
   }
 
-  const transitions: TransitionRow[] = []
   let skipped = 0
   for (const s of statesEl.children) {
     if (s.tagName !== 'State') continue
@@ -125,6 +147,7 @@ export function parseSymbolsXml(xmlText: string, fileName = ''): ParseResult {
   }
   if (skipped > 0) {
     warnings.push(`有 ${skipped} 行 <State> 缺少 StateMachine/StateName/NextState 字段，已跳过`)
+  }
   }
   if (transitions.length === 0) {
     return fail('<States> 区块中没有可用的状态定义', undefined, [
@@ -188,7 +211,9 @@ export function parseSymbolsXml(xmlText: string, fileName = ''): ParseResult {
   // ---------- StateFilters ----------
   const stateFilters: StateFilterDef[] = []
   const filtersEl = Array.from(root.children).find((c) => c.tagName === 'StateFilters')
-  if (filtersEl) {
+  if (beckhoffNested) {
+    stateFilters.push(...beckhoffFilters)
+  } else if (filtersEl) {
     for (const f of filtersEl.children) {
       if (f.tagName !== 'StateFilter') continue
       const name = text(f, 'StateFilterName')
@@ -209,7 +234,6 @@ export function parseSymbolsXml(xmlText: string, fileName = ''): ParseResult {
 
   // ---------- StateMachines（用于机器顺序） ----------
   const machineIndexMap = new Map<string, number>()
-  const machinesEl = Array.from(root.children).find((c) => c.tagName === 'StateMachines')
   if (machinesEl) {
     for (const m of machinesEl.children) {
       if (m.tagName !== 'StateMachine') continue
@@ -267,6 +291,33 @@ export function parseSymbolsXml(xmlText: string, fileName = ''): ParseResult {
     }
   }
 
+  // ---------- Tables（倍福滤波/调度表；巴赫曼文件无此区块） ----------
+  const tables: SymbolTable[] = []
+  const tablesEl = Array.from(root.children).find((c) => c.tagName === 'Tables')
+  if (tablesEl) {
+    for (const t of tablesEl.children) {
+      if (t.tagName !== 'Table') continue
+      const name = text(t, 'Name')
+      if (!name) continue
+      const rows: SymbolTableRow[] = []
+      for (const r of t.children) {
+        if (r.tagName !== 'Row') continue
+        const values: Array<{ name: string; value: string }> = []
+        for (const v of r.children) {
+          if (v.tagName !== 'Value') continue
+          values.push({ name: v.getAttribute('Name') ?? '', value: (v.textContent ?? '').trim() })
+        }
+        rows.push({
+          name: text(r, 'RowName'),
+          sourceRow: text(r, 'SourceRow') || undefined,
+          sourceSheet: text(r, 'SourceSheet') || undefined,
+          values,
+        })
+      }
+      tables.push({ name, description: text(t, 'Descriptionen_GB'), rows })
+    }
+  }
+
   const doc: SymbolsDoc = {
     meta: {
       version: text(root, 'Version') || fileName || '未知版本',
@@ -274,6 +325,20 @@ export function parseSymbolsXml(xmlText: string, fileName = ''): ParseResult {
       projectCode: text(root, 'ProjectCode'),
       spreadsheetPath: text(root, 'SpreadsheetPath'),
       controllerIp: text(root, 'ControllerIpAddress'),
+      brand: isBeckhoff ? 'beckhoff' : 'bachmann',
+      beckhoff: isBeckhoff
+        ? {
+            amsId: text(root, 'ControllerAmsId'),
+            taskName: text(root, 'TwinCATTaskName'),
+            taskCycleTime: text(root, 'TwinCATTaskCycleTime'),
+            hmiAmsId: text(root, 'HmiAmsId'),
+            protocol: text(root, 'ControllerProtocol'),
+            algorithmVersion: text(root, 'AlgorithmVersion'),
+            turbineTypeCode: text(root, 'TurbineTypeCode'),
+            testCode: text(root, 'TestCode'),
+            customizedParaVersion: text(root, 'CustomizedParaVersion'),
+          }
+        : undefined,
     },
     machines,
     states,
@@ -283,6 +348,7 @@ export function parseSymbolsXml(xmlText: string, fileName = ''): ParseResult {
     channels,
     channelIndex,
     translations,
+    tables,
     warnings,
   }
   return { ok: true, doc }
@@ -304,4 +370,92 @@ export function filterIncludesState(filter: StateFilterDef, node: StateNode): bo
 /** 获取某状态所属的全部 StateFilter */
 export function filtersOfState(doc: SymbolsDoc, node: StateNode): StateFilterDef[] {
   return doc.stateFilters.filter((f) => filterIncludesState(f, node))
+}
+
+/**
+ * 倍福(TwinCAT)导出的嵌套状态机结构：
+ * StateMachines > StateMachine > (StateFilter | UniversalTransitions | Category > State > ExitCondition)
+ * 解析为与巴赫曼平铺 <States> 相同的转换行；State/Category/NextState 名称去掉状态机前缀，
+ * 使状态图、侧栏与过滤器沿用同一套逻辑。
+ */
+function parseBeckhoffStateMachines(
+  machinesEl: Element,
+  transitions: TransitionRow[],
+  filters: StateFilterDef[],
+): void {
+  for (const m of machinesEl.children) {
+    if (m.tagName !== 'StateMachine') continue
+    const machine = text(m, 'Name')
+    if (!machine) continue
+    const strip = (name: string): string =>
+      name.startsWith(machine) && name.length > machine.length ? name.slice(machine.length) : name
+    const childEl = (parent: Element, tag: string): Element | undefined =>
+      Array.from(parent.children).find((c) => c.tagName === tag)
+    const listOf = (parent: Element | undefined, tag: string): string[] =>
+      parent
+        ? Array.from(parent.children)
+            .filter((c) => c.tagName === tag)
+            .map((c) => (c.textContent ?? '').trim())
+            .filter(Boolean)
+        : []
+
+    const pushExit = (owner: string, category: string, exit: Element): void => {
+      const next = strip(text(exit, 'NextState'))
+      if (!next) return
+      transitions.push({
+        machine,
+        state: owner,
+        category,
+        condition: text(exit, 'Expression'),
+        next,
+        stateFilter: text(exit, 'StateFilter') || undefined,
+        descriptionEn: text(exit, 'Descriptionen_GB') || text(exit, 'Description') || undefined,
+        sourceRow: text(exit, 'SourceRow') || undefined,
+        sourceSheet: text(exit, 'SourceSheet') || undefined,
+      })
+    }
+
+    for (const el of m.children) {
+      if (el.tagName === 'StateFilter') {
+        const name = text(el, 'Name')
+        if (!name) continue
+        filters.push({
+          name,
+          machine,
+          includedCategories: listOf(childEl(el, 'IncludedCategories'), 'Category').map(strip),
+          excludedCategories: listOf(childEl(el, 'ExcludedCategories'), 'Category').map(strip),
+          includedStates: listOf(childEl(el, 'IncludedStates'), 'State').map(strip),
+          excludedStates: listOf(childEl(el, 'ExcludedStates'), 'State').map(strip),
+        })
+      } else if (el.tagName === 'UniversalTransitions') {
+        for (const exit of el.children) {
+          if (exit.tagName === 'ExitCondition') pushExit('Universal', '', exit)
+        }
+      } else if (el.tagName === 'Category') {
+        const category = strip(text(el, 'Name'))
+        for (const st of el.children) {
+          if (st.tagName !== 'State') continue
+          const stateName = strip(text(st, 'Name'))
+          if (!stateName) continue
+          // 定义行：携带描述/超时/入口动作（Action 可为空，仅作为聚合元数据）
+          transitions.push({
+            machine,
+            state: stateName,
+            category,
+            condition: text(st, 'Action'),
+            next: 'Action',
+            timeOut: text(st, 'TimeOut') || undefined,
+            timeOutConsequence: text(st, 'TimeOutConsequence') || undefined,
+            displayNameEn: text(st, 'DisplayNameen_GB') || undefined,
+            descriptionEn: text(st, 'Descriptionen_GB') || undefined,
+            sourceRow: text(st, 'SourceRow') || undefined,
+            sourceSheet: text(st, 'SourceSheet') || undefined,
+          })
+          for (const exit of st.children) {
+            if (exit.tagName === 'ExitCondition') pushExit(stateName, category, exit)
+          }
+        }
+      }
+    }
+  }
 }

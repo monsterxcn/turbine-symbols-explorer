@@ -82,21 +82,25 @@ export function AlarmSidebar({ doc, alarm, onClose }: Props) {
               </section>
             )}
 
-            <section className="ss-section">
-              <h3>
-                触发条件 <span className="en">Alarm Condition</span>
-              </h3>
-              <pre className="code-block">
-                <Expr code={formatCode(alarm.condition)} doc={doc} />
-              </pre>
-            </section>
+            {alarm.condition && (
+              <section className="ss-section">
+                <h3>
+                  触发条件 <span className="en">Alarm Condition</span>
+                </h3>
+                <pre className="code-block">
+                  <Expr code={formatCode(alarm.condition)} doc={doc} />
+                </pre>
+              </section>
+            )}
 
-            <section className="ss-section">
-              <h3>
-                信号溯源 <span className="en">Signal Trace</span>
-              </h3>
-              {trace && <TraceTree root={trace} doc={doc} />}
-            </section>
+            {alarm.condition && trace && (
+              <section className="ss-section">
+                <h3>
+                  信号溯源 <span className="en">Signal Trace</span>
+                </h3>
+                <TraceTree root={trace} doc={doc} />
+              </section>
+            )}
 
             {(alarm.stateFilter || alarm.settlingTime) && (
               <section className="ss-section">

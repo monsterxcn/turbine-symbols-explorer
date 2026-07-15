@@ -103,13 +103,7 @@ export function AboutPage({ doc }: Props) {
     }
   }, [doc])
 
-  const brand = useMemo(
-    () =>
-      doc.channels.some((channel) => channel.BachmannAddress || channel.IOBachmannAddress)
-        ? '巴赫曼 Bachmann'
-        : '未识别（无硬件地址特征）',
-    [doc],
-  )
+  const brand = doc.meta.brand === 'beckhoff' ? '倍福 Beckhoff（TwinCAT）' : '巴赫曼 Bachmann'
 
   const build = typeof __APP_BUILD_INFO__ === 'undefined' ? null : __APP_BUILD_INFO__
   const devDays = useMemo(() => {
@@ -284,6 +278,17 @@ export function AboutPage({ doc }: Props) {
             <div><span>项目名称</span><b>{doc.meta.projectName || '—'}{doc.meta.projectCode ? ` (${doc.meta.projectCode})` : ''}</b></div>
             <div><span>控制器 IP</span><b className="kv-mono">{doc.meta.controllerIp || '—'}</b></div>
             <div><span>主控品牌</span><b>{brand}</b></div>
+            {doc.meta.beckhoff && (
+              <>
+                <div><span>AMS NetId</span><b className="kv-mono">{doc.meta.beckhoff.amsId || '—'}</b></div>
+                <div><span>TwinCAT 任务</span><b className="kv-mono">{doc.meta.beckhoff.taskName || '—'}{doc.meta.beckhoff.taskCycleTime ? ` · 周期 ${Number(doc.meta.beckhoff.taskCycleTime) / 1000} ms` : ''}</b></div>
+                <div><span>HMI AMS</span><b className="kv-mono">{doc.meta.beckhoff.hmiAmsId || '—'}</b></div>
+                <div><span>通讯协议</span><b>{doc.meta.beckhoff.protocol || '—'}{doc.meta.beckhoff.algorithmVersion ? ` · 算法版本 ${doc.meta.beckhoff.algorithmVersion}` : ''}</b></div>
+                {doc.meta.beckhoff.customizedParaVersion && (
+                  <div><span>定制参数</span><b>{doc.meta.beckhoff.customizedParaVersion}</b></div>
+                )}
+              </>
+            )}
             {doc.meta.spreadsheetPath && (
               <div><span>程序表路径</span><b className="kv-mono kv-wrap">{doc.meta.spreadsheetPath}</b></div>
             )}
@@ -324,7 +329,7 @@ export function AboutPage({ doc }: Props) {
           </div>
 
           <p className="about-note">
-            文件内建翻译 {stats.translationCount} 条
+            文件内建翻译 {stats.translationCount} 条{doc.tables.length > 0 ? `；滤波/调度表 ${doc.tables.length} 张` : ''}
             {doc.warnings.length > 0 ? `；解析提示 ${doc.warnings.length} 条（见数据源对话框）` : '；解析无警告'}。
           </p>
         </section>

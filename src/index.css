@@ -4144,3 +4144,146 @@ main.app-main {
     width: 76px;
   }
 }
+
+/* ============ 倍福扩展 ============ */
+/* 倍福特有报警分类配色 */
+:root {
+  --alarm-category-warning: #8a6d00;
+  --alarm-category-warning-bg: #fff0c2;
+  --alarm-category-envstop: #1b6e53;
+  --alarm-category-envstop-bg: #d9f2e5;
+  --alarm-category-elestop: #6d4bb5;
+  --alarm-category-elestop-bg: #e9e2fb;
+  --alarm-category-tecstop: #46617a;
+  --alarm-category-tecstop-bg: #e1e9f2;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --alarm-category-warning: #ffd970;
+    --alarm-category-warning-bg: #4a3b09;
+    --alarm-category-envstop: #86d7b6;
+    --alarm-category-envstop-bg: #143d2f;
+    --alarm-category-elestop: #cbb6ff;
+    --alarm-category-elestop-bg: #37285c;
+    --alarm-category-tecstop: #a9c2d8;
+    --alarm-category-tecstop-bg: #2b3a47;
+  }
+}
+
+:root[data-theme='dark'] {
+  --alarm-category-warning: #ffd970;
+  --alarm-category-warning-bg: #4a3b09;
+  --alarm-category-envstop: #86d7b6;
+  --alarm-category-envstop-bg: #143d2f;
+  --alarm-category-elestop: #cbb6ff;
+  --alarm-category-elestop-bg: #37285c;
+  --alarm-category-tecstop: #a9c2d8;
+  --alarm-category-tecstop-bg: #2b3a47;
+}
+
+.category-badge.category-warning {
+  color: var(--alarm-category-warning);
+  background: var(--alarm-category-warning-bg);
+}
+
+.category-badge.category-envstop {
+  color: var(--alarm-category-envstop);
+  background: var(--alarm-category-envstop-bg);
+}
+
+.category-badge.category-elestop {
+  color: var(--alarm-category-elestop);
+  background: var(--alarm-category-elestop-bg);
+}
+
+.category-badge.category-tecstop {
+  color: var(--alarm-category-tecstop);
+  background: var(--alarm-category-tecstop-bg);
+}
+
+/* 滤波/调度表浏览（倍福 <Tables>） */
+.tables-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  width: 100%;
+  max-width: calc(var(--content-max-width) + 32px);
+  margin: 0 auto;
+  padding: 4px 16px 30px;
+}
+
+.table-card {
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--radius-s);
+  background: var(--md-surface-container);
+  margin-bottom: 8px;
+}
+
+.table-card summary {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 14px;
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+  min-width: 0;
+}
+
+.table-card summary::-webkit-details-marker {
+  display: none;
+}
+
+.table-card summary::before {
+  content: '▸';
+  font-size: 11px;
+  color: var(--md-on-surface-variant);
+  transition: transform 0.2s ease;
+}
+
+.table-card[open] summary::before {
+  transform: rotate(90deg);
+}
+
+.table-card summary b {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.table-card .tc-desc {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--md-on-surface-variant);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.table-card summary em {
+  flex: none;
+  font-style: normal;
+  font-size: 11px;
+  color: var(--md-on-surface-variant);
+  background: var(--md-surface-container-high);
+  border-radius: 999px;
+  padding: 1px 9px;
+}
+
+.tc-grid-wrap {
+  overflow-x: auto;
+  padding: 0 14px 12px;
+}
+
+.param-table.tc-grid {
+  min-width: 0;
+  width: 100%;
+}
+
+.param-table.tc-grid td {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: nowrap;
+}

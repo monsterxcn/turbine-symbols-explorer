@@ -82,7 +82,7 @@ export function toAlarmInfo(ch: Channel): AlarmInfo {
   }
 }
 
-const CATEGORY_ORDER = ['Fault', 'Normal', 'Info', 'ReqStop']
+const CATEGORY_ORDER = ['Fault', 'Normal', 'Warning', 'Info', 'ReqStop', 'EnvStop', 'EleStop', 'TecStop']
 
 export interface AlarmCategoryGroup {
   category: string

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { Channel, SymbolsDoc } from '../types'
+import type { Channel, SymbolsDoc, SymbolTable } from '../types'
 import {
   CHANNEL_GROUPS,
   channelDescription,
@@ -174,7 +174,7 @@ function practicalMeaning(channel: Channel): ReactNode {
       .some((value) => normalize(value!) === normalize(channel.Descriptionen_GB!)),
   )
   const explicitZhMeaning = channel.Descriptionzh_CN || channel.DisplayNamezh_CN || ''
-  const names = [firstColumnName, channel.DisplayNameen_GB, channel.DisplayNamezh_CN, channel.Name]
+  const names = [firstColumnName, channel.DisplayNameen_GB, channel.Name]
     .filter(Boolean)
     .map((value) => normalize(value!))
   if (
@@ -194,6 +194,32 @@ interface TableColumn {
   zh: string
   en: string
   render: (channel: Channel) => ReactNode
+}
+
+/** 各列的可用性：某分组的通道完全没有对应字段时整列隐藏（倍福文件字段较少） */
+const COLUMN_PRESENCE: Record<string, (ch: Channel) => boolean> = {
+  address: (ch) => Boolean(ch.BachmannAddress || ch.IOBachmannAddress),
+  relation: (ch) => Boolean(ch.IODataType || ch.IOBachmannAddress),
+  filter: (ch) => Boolean(ch.FilterType || ch.Expression),
+  source: (ch) => Boolean(ch.SourceSheet || ch.SourceRow),
+  meaning: (ch) => Boolean(ch.Descriptionzh_CN || ch.Descriptionen_GB || ch.DisplayNamezh_CN),
+}
+
+/** 按数据实际字段裁剪列；列坍缩时补"用途"列保证行内有可读信息 */
+function visibleColumns(group: ChannelGroup, doc: SymbolsDoc, channels: Channel[]): TableColumn[] {
+  const candidates = tableColumns(group, doc)
+  let columns = candidates.filter((column) => {
+    const pred = COLUMN_PRESENCE[column.key]
+    return !pred || channels.some(pred)
+  })
+  if (
+    columns.length < candidates.length &&
+    !columns.some((column) => column.key === 'meaning') &&
+    channels.some(COLUMN_PRESENCE.meaning)
+  ) {
+    columns = [...columns, { key: 'meaning', zh: '用途', en: 'Purpose', render: practicalMeaning }]
+  }
+  return columns
 }
 
 function tableColumns(group: ChannelGroup, doc: SymbolsDoc): TableColumn[] {
@@ -427,7 +453,7 @@ function ParamsBrowser({ doc, group }: { doc: SymbolsDoc; group: ChannelGroup })
   const scrollRef = useRef<HTMLDivElement>(null)
   const channels = useMemo(() => channelsInGroup(doc, group), [doc, group])
   const meta = CHANNEL_GROUPS.find((item) => item.key === group)!
-  const columns = useMemo(() => tableColumns(group, doc), [group, doc])
+  const columns = useMemo(() => visibleColumns(group, doc, channels), [group, doc, channels])
   const visible = useMemo(() => {
     const query = filter.trim().toLowerCase()
     if (!query) return channels
@@ -601,9 +627,89 @@ function ChannelDetail({ doc, name, channel }: { doc: SymbolsDoc; name: string; 
   )
 }
 
+/** 滤波/调度表卡片（倍福 <Tables>）：列为各行 Value 名的并集 */
+function TableCard({ table }: { table: SymbolTable }) {
+  const columns = useMemo(() => {
+    const names: string[] = []
+    for (const row of table.rows) {
+      for (const value of row.values) if (!names.includes(value.name)) names.push(value.name)
+    }
+    return names
+  }, [table])
+  return (
+    <details className="table-card">
+      <summary>
+        <b>{table.name}</b>
+        {table.description && <span className="tc-desc">{table.description}</span>}
+        <em>{table.rows.length} 行</em>
+      </summary>
+      <div className="tc-grid-wrap">
+        <table className="param-table tc-grid">
+          <thead>
+            <tr>
+              <th>行 <span className="en">Row</span></th>
+              {columns.map((name) => <th key={name}>{name}</th>)}
+              <th>源表:行 <span className="en">Source</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {table.rows.map((row) => (
+              <tr key={row.name}>
+                <td>{row.name}</td>
+                {columns.map((name) => (
+                  <td key={name}>{row.values.find((value) => value.name === name)?.value ?? <ParamEmpty />}</td>
+                ))}
+                <td className="pt-source">{row.sourceSheet || '—'}:{row.sourceRow || '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  )
+}
+
+function TablesBrowser({ doc }: { doc: SymbolsDoc }) {
+  const [filter, setFilter] = useState('')
+  const query = filter.trim().toLowerCase()
+  const visible = useMemo(
+    () =>
+      doc.tables.filter(
+        (table) =>
+          !query ||
+          table.name.toLowerCase().includes(query) ||
+          table.description.toLowerCase().includes(query),
+      ),
+    [doc, query],
+  )
+  return (
+    <div className="param-browser">
+      <div className="param-toolbar">
+        <div className="param-filter">
+          <IconSearch size={15} />
+          <input
+            value={filter}
+            onChange={(event) => setFilter(event.target.value)}
+            placeholder={`在 ${doc.tables.length} 张滤波/调度表中筛选…`}
+            aria-label="筛选表"
+          />
+        </div>
+        <span className="param-count">{visible.length} / {doc.tables.length} 张</span>
+      </div>
+      <div className="tables-scroll">
+        {visible.map((table) => <TableCard key={table.name} table={table} />)}
+        {visible.length === 0 && (
+          <div className="pt-empty" style={{ padding: 24, textAlign: 'center' }}>没有匹配 “{filter}” 的表</div>
+        )}
+      </div>
+    </div>
+  )
+}
+
 export function ParamsPage({ doc, params }: Props) {
   const first = params[0]
-  const prefixGroup = first ? channelPrefixGroup(first) : undefined
+  const showTables = first === 'Tables'
+  const prefixGroup = first && !showTables ? channelPrefixGroup(first) : undefined
   const group = prefixGroup || null
   const routeName = prefixGroup && params[1]
     ? doc.channelIndex.has(params[1])
@@ -614,16 +720,25 @@ export function ParamsPage({ doc, params }: Props) {
   const channel = channelName ? doc.channelIndex.get(channelName) : undefined
   const showingDetail = Boolean(channel)
 
-  const menuItems = useMemo(
-    () => CHANNEL_GROUPS.map((meta) => ({
-      key: meta.key,
+  const menuItems = useMemo(() => {
+    const items = CHANNEL_GROUPS.map((meta) => ({
+      key: meta.key as string,
       zh: meta.zh,
       en: meta.en,
       desc: meta.note,
       meta: `${channelsInGroup(doc, meta.key).length} 个 · ${meta.prefixes}`,
-    })).filter((item) => !item.meta.startsWith('0 个')),
-    [doc],
-  )
+    })).filter((item) => !item.meta.startsWith('0 个'))
+    if (doc.tables.length > 0) {
+      items.push({
+        key: 'tables',
+        zh: '滤波调度表',
+        en: 'Tables',
+        desc: '滤波器与调度表的分行参数配置',
+        meta: `${doc.tables.length} 张 · F_ / T_`,
+      })
+    }
+    return items
+  }, [doc])
 
   return (
     <div className="page page-params">
@@ -644,14 +759,19 @@ export function ParamsPage({ doc, params }: Props) {
       {!showingDetail && (
         <DockingMenu
           items={menuItems}
-          selected={group}
-          onSelect={(key) => goto('params', channelGroupPrefix(key as ChannelGroup))}
+          selected={showTables ? 'tables' : group}
+          onSelect={(key) =>
+            key === 'tables'
+              ? goto('params', 'Tables')
+              : goto('params', channelGroupPrefix(key as ChannelGroup))
+          }
         />
       )}
 
+      {showTables && <TablesBrowser doc={doc} />}
       {group && !showingDetail && <ParamsBrowser key={`${doc.meta.version}:${group}`} doc={doc} group={group} />}
       {channelName && channel && <ChannelDetail doc={doc} name={channelName} channel={channel} />}
-      {first && !channel && (!group || params[1]) && (
+      {first && !channel && !showTables && (!group || params[1]) && (
         <div className="center-note">当前文件中未找到变量 “{channelName || params.join('/')}”。</div>
       )}
     </div>

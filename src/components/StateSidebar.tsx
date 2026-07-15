@@ -130,8 +130,11 @@ export function StateSidebar({ doc, machine, stateName, onClose, onNavigate }: P
                   <pre className="code-block">
                     <Expr code={formatCode(t.condition)} doc={doc} />
                   </pre>
-                  {(t.timeOut || t.timeOutConsequence) && (
+                  {(t.timeOut || t.timeOutConsequence || t.stateFilter) && (
                     <div className="ti-badges">
+                      {t.stateFilter && (
+                        <span className="badge" title="该转换仅在此状态过滤器范围内有效">限 {t.stateFilter}</span>
+                      )}
                       {t.timeOut && <span className="badge">超时 {t.timeOut}</span>}
                       {t.timeOutConsequence && (
                         <span className="badge">超时后果 {responseZh(t.timeOutConsequence)}</span>

@@ -9,6 +9,8 @@ export interface TransitionRow {
   timeOut?: string
   timeParameter?: string
   timeOutConsequence?: string
+  /** 倍福：该转换仅在此 StateFilter 范围内有效（通配转换的生效范围） */
+  stateFilter?: string
   displayNameEn?: string
   descriptionEn?: string
   sourceRow?: string
@@ -63,12 +65,45 @@ export interface TranslationEntry {
   zh: string
 }
 
+/** 倍福(TwinCAT)导出特有的控制器元信息 */
+export interface BeckhoffMeta {
+  amsId: string
+  taskName: string
+  /** 任务周期（微秒原值） */
+  taskCycleTime: string
+  hmiAmsId: string
+  protocol: string
+  algorithmVersion: string
+  turbineTypeCode: string
+  testCode: string
+  customizedParaVersion: string
+}
+
 export interface DocMeta {
   version: string
   projectName: string
   projectCode: string
   spreadsheetPath: string
   controllerIp: string
+  /** 主控品牌（依据导出文件特征识别） */
+  brand: 'bachmann' | 'beckhoff'
+  /** 倍福特有元信息（巴赫曼文件为 undefined） */
+  beckhoff?: BeckhoffMeta
+}
+
+/** 滤波/调度表的一行（倍福 <Tables> 区块） */
+export interface SymbolTableRow {
+  name: string
+  sourceRow?: string
+  sourceSheet?: string
+  values: Array<{ name: string; value: string }>
+}
+
+/** 滤波/调度表（F_ 滤波器、T_ 调度表等） */
+export interface SymbolTable {
+  name: string
+  description: string
+  rows: SymbolTableRow[]
 }
 
 /** 解析后的 symbols 文档 */
@@ -84,6 +119,8 @@ export interface SymbolsDoc {
   channels: Channel[]
   channelIndex: Map<string, Channel>
   translations: TranslationEntry[]
+  /** 滤波/调度表（倍福特有；巴赫曼文件为空数组） */
+  tables: SymbolTable[]
   /** 解析过程中的非致命问题 */
   warnings: string[]
 }

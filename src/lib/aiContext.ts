@@ -25,7 +25,8 @@ export const DOMAIN_PRIMER = `本资料来自联合动力风电机组巴赫曼�
 状态机：Controller控制器、Pcs变频器、Yaw偏航、YawDrive偏航驱动、PitchSystem变桨、YawBrake偏航制动等。状态行 NextState=Action 表示进入该状态时执行的动作；StateName=Universal 表示任意状态都可触发的通配转换；TimeOut/TimeOutConsequence 为状态超时时间与超时后果等级。
 单位注意：程序内部多用 SI 单位而 HMI 显示单位不同——转速内部 rad/s（显示 rpm，×60/2π）、功率内部 W（显示 kW）、压力内部 Pa（显示 bar）、角度内部 rad（显示 deg）。核对阈值时先确认单位。
 滤波器 FilterType 常见：LatchOn/LatchOff 锁存、TrueDuration 条件持续、Count 计数、MovAve 移动平均、RateOfChange 变化率、HysteresisSwitch 回差开关（开/关条件不同防抖动）。
-表达式中 X_GetYyy() / X_SetYyy(...) 是对通道 X_Yyy 的读 / 写。`
+表达式中 X_GetYyy() / X_SetYyy(...) 是对通道 X_Yyy 的读 / 写。
+倍福（Beckhoff/TwinCAT）导出的 symbols 变体结构类似，但通道不含表达式、报警触发条件与硬件地址（信号溯源不可用），报警分类另有 Warning警告、EnvStop环境停机、EleStop电气停机、TecStop技术停机。`
 
 const SYSTEM_PROMPT = `你是风电机组主控程序与检修专家，熟悉巴赫曼 PLC 主控的联合动力风机程序表逻辑。
 请仅依据用户消息中提供的【领域知识】与【程序逻辑上下文】回答问题：
@@ -275,7 +276,7 @@ export function buildAiMessages(
     contextBody = '（未能从问题中定位到具体的报警/变量/状态。请提醒用户给出报警英文名（A_ 开头）、变量名或界面上显示的中文名，以便注入对应逻辑。）'
   }
 
-  const contextText = `程序版本: ${doc.meta.version}${doc.meta.projectName ? `（${doc.meta.projectName}）` : ''}\n\n【领域知识】\n${DOMAIN_PRIMER}\n\n【程序逻辑上下文】\n${contextBody}`
+  const contextText = `程序版本: ${doc.meta.version}${doc.meta.projectName ? `（${doc.meta.projectName}）` : ''}\n主控品牌: ${doc.meta.brand === 'beckhoff' ? '倍福 Beckhoff (TwinCAT)' : '巴赫曼 Bachmann'}\n\n【领域知识】\n${DOMAIN_PRIMER}\n\n【程序逻辑上下文】\n${contextBody}`
 
   const messages: ChatMessage[] = [
     { role: 'system', content: SYSTEM_PROMPT },
