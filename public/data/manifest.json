@@ -1,12 +1,6 @@
 {
   "files": [
     {
-      "id": "v1-7mw-beckhoff",
-      "label": "V1 · 7MW · 2026-06",
-      "fileName": "symbols.[V1_20260624-7MW].xml",
-      "url": "data/symbols_V1_7MW_20260624.xml"
-    },
-    {
       "id": "v20.5-8277",
       "label": "V20.5 · 121 · 2025-03",
       "fileName": "symbols.[V20.5_A_2.0_121_Bn_20250319_SSXZD_8277].xml",
@@ -29,6 +23,12 @@
       "label": "V2.0 · 121H · 2022-08",
       "fileName": "symbols.[V2.0_121H_Hd1_Bn_1502_003_003_211020_LJQH(TF)_20220805_XNDQ_LJQH_8024].xml",
       "url": "data/symbols_V2.0_121H_20220805_8024.xml"
+    },
+    {
+      "id": "v1-7mw-beckhoff",
+      "label": "V1 · 7MW · 2026-06 · 测试",
+      "fileName": "symbols.[V1_20260624-7MW].xml",
+      "url": "data/symbols_V1_7MW_20260624.xml"
     }
   ]
 }
