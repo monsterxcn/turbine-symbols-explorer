@@ -7,6 +7,8 @@ const normalizeZh = (value: string): string => value.replaceAll('变流器', '�
 export interface AlarmInfo {
   name: string
   displayNameEn: string
+  /** 倍福显示名前缀的 SCADA 故障码（如 7050003） */
+  scadaCode?: string
   /** 中文名（人工对照表 > 文件内建 zh_CN > 词典合成；可能为空） */
   zh: string
   descriptionEn: string
@@ -42,6 +44,13 @@ export function alarmZh(ch: Channel): string {
 
 const normText = (s: string) => s.replace(/[^A-Za-z0-9]/g, '').toLowerCase()
 
+/** 倍福显示名形如 “7050003--控制器看门狗故障”：拆出 SCADA 码与净名称 */
+const SCADA_CODE_RE = /^(\d{5,})\s*--\s*/
+export function splitScadaCode(value: string): { code?: string; text: string } {
+  const match = value.match(SCADA_CODE_RE)
+  return match ? { code: match[1], text: value.slice(match[0].length).trim() } : { text: value }
+}
+
 /**
  * 报警描述中文：文件内建 zh_CN > 人工翻译字典 >
  * 描述与名称/显示名一致时复用报警中文名（数据中 94% 的描述属于此类）。
@@ -59,10 +68,13 @@ function alarmDescZh(ch: Channel, zhName: string): string {
 }
 
 export function toAlarmInfo(ch: Channel): AlarmInfo {
-  const zh = alarmZh(ch)
+  const display = splitScadaCode(ch.DisplayNameen_GB || ch.Descriptionen_GB || ch.Name || '')
+  const zhSplit = splitScadaCode(alarmZh(ch))
+  const zh = zhSplit.text
   return {
     name: ch.Name ?? '',
-    displayNameEn: ch.DisplayNameen_GB || ch.Descriptionen_GB || ch.Name || '',
+    displayNameEn: display.text,
+    scadaCode: display.code || zhSplit.code,
     zh,
     descriptionEn: ch.Descriptionen_GB ?? '',
     descriptionZh: alarmDescZh(ch, zh),

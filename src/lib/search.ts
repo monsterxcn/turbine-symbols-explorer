@@ -97,6 +97,7 @@ export function buildSearchIndex(doc: SymbolsDoc): SearchEntry[] {
       if (alarm.displayNameEn && alarm.displayNameEn !== alarm.name) {
         fields.push({ label: '显示名', text: alarm.displayNameEn })
       }
+      if (alarm.scadaCode) fields.push({ label: 'SCADA 码', text: alarm.scadaCode })
       if (alarm.descriptionEn) fields.push({ label: '描述', text: alarm.descriptionEn })
       if (alarm.descriptionZh) fields.push({ label: '描述', text: alarm.descriptionZh })
       if (alarm.condition) fields.push({ label: '报警条件', text: alarm.condition, code: true })

@@ -1,6 +1,12 @@
 {
   "files": [
     {
+      "id": "v1-7mw-beckhoff",
+      "label": "V1 · 7MW · 2026-06",
+      "fileName": "symbols.[V1_20260624-7MW].xml",
+      "url": "data/symbols_V1_7MW_20260624.xml"
+    },
+    {
       "id": "v20.5-8277",
       "label": "V20.5 · 121 · 2025-03",
       "fileName": "symbols.[V20.5_A_2.0_121_Bn_20250319_SSXZD_8277].xml",

@@ -144,6 +144,12 @@ export function AlarmSidebar({ doc, alarm, onClose }: Props) {
               <h3>
                 其他属性 <span className="en">Attributes</span>
               </h3>
+              {alarm.scadaCode && (
+                <div className="kv-row">
+                  <span className="k">SCADA 码</span>
+                  <span className="v">{alarm.scadaCode}</span>
+                </div>
+              )}
               {alarm.resetCondition && (
                 <div className="kv-row">
                   <span className="k">通道值复位</span>
