@@ -1,0 +1,8 @@
+# 统一行尾：文本文件一律以 LF 入库与检出，消除跨环境 CRLF/LF 假差异
+* text=auto eol=lf
+
+# 二进制文件不做任何转换
+*.png binary
+*.xlsx binary
+*.docx binary
+*.ico binary
