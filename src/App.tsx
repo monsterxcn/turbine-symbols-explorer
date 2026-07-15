@@ -9,7 +9,7 @@ import { StateLogicPage } from './pages/StateLogicPage'
 import { AlarmLogicPage } from './pages/AlarmLogicPage'
 import { ParamsPage } from './pages/ParamsPage'
 import { SearchPage } from './pages/SearchPage'
-import { PlaceholderPage } from './pages/PlaceholderPage'
+import { AboutPage } from './pages/AboutPage'
 import { CreationStoryPage } from './pages/CreationStoryPage'
 
 function Router() {
@@ -86,14 +86,7 @@ function Router() {
         content = <SearchPage doc={doc} params={route.segs} />
         break
       case 'about':
-        content = (
-          <PlaceholderPage
-            zh="关于"
-            en="About"
-            doc={doc}
-            note="此页将介绍本工具的用途、symbols 文件的背景知识与使用说明。"
-          />
-        )
+        content = <AboutPage doc={doc} />
         break
       case 'story':
         content = <CreationStoryPage />

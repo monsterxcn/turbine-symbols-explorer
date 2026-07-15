@@ -173,6 +173,14 @@ export const CREATION_STORY: StoryChapter[] = [
   },
   {
     date: '现在',
+    title: '关于页终于名副其实',
+    messages: [
+      { speaker: 'chuxia', text: '检查仓库状态，先修行尾规范和工程化小项，然后做关于页：系统配置、解析说明、搜索说明、解析统计、开发者信息。' },
+      { speaker: 'fable5', text: '.gitattributes 统一 LF 后假差异不再出现。关于页五个板块落位：色彩模式三档即时切换（其余配置标记规划中），解析与搜索规则写成可折叠的说明书，统计直接读当前文件，构建信息由 vite 注入 git 版本与开发跨度。' },
+    ],
+  },
+  {
+    date: '现在',
     title: '从任意变量看见它会影响哪些报警',
     messages: [
       { speaker: 'chuxia', text: '参数页的空值统一成报警列表那种灰色长横杠。所有与 A_ 变量有关的参数都要展示报警影响路径，不应只有 I 类型。' },

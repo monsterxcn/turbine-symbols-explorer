@@ -55,8 +55,12 @@ const push = (list: SearchEntry[], entry: Omit<SearchEntry, 'haystack'>) => {
   list.push({ ...entry, haystack: buildHaystack(entry) })
 }
 
-/** 为整份 symbols 文档建立搜索索引（每份文档 memo 一次） */
+const INDEX_CACHE = new WeakMap<SymbolsDoc, SearchEntry[]>()
+
+/** 为整份 symbols 文档建立搜索索引（同一文档只构建一次，跨页面复用） */
 export function buildSearchIndex(doc: SymbolsDoc): SearchEntry[] {
+  const cached = INDEX_CACHE.get(doc)
+  if (cached) return cached
   const entries: SearchEntry[] = []
 
   // ---- 状态 ----
@@ -139,6 +143,7 @@ export function buildSearchIndex(doc: SymbolsDoc): SearchEntry[] {
     })
   }
 
+  INDEX_CACHE.set(doc, entries)
   return entries
 }
 
