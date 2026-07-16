@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { DataProvider } from './lib/DataContext'
 import { useData } from './lib/DataContextStore'
 import type { NavPath } from './lib/zh'
@@ -22,6 +22,13 @@ function Router() {
     return () => window.removeEventListener('hashchange', onHash)
   }, [])
 
+  // 每页记住最近的完整路由（含二级菜单/详情/搜索词）；切页返回时恢复位置。
+  // 仅存于内存，刷新或重新进入网站自然清空。
+  const lastSegsRef = useRef<Partial<Record<Route['page'], string[]>>>({})
+  useEffect(() => {
+    lastSegsRef.current[route.page] = route.segs
+  }, [route])
+
   // 全局搜索快捷键：任意页面 Ctrl/Cmd+K；非输入状态下按 /
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -35,7 +42,7 @@ function Router() {
         (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey)
       if (!hotkey) return
       e.preventDefault()
-      goto('search')
+      goto('search', ...(lastSegsRef.current.search ?? []))
       // 已在搜索页时 hash 不变，主动请求聚焦输入框
       window.setTimeout(() => window.dispatchEvent(new Event('pts-search-focus')), 40)
     }
@@ -43,7 +50,11 @@ function Router() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  const navigate = useCallback((p: NavPath) => goto(p), [])
+  const navigate = useCallback((p: NavPath) => {
+    // 点击当前页的导航 → 回到该页根；切换到其他页 → 恢复上次位置
+    if (parseHash().page === p) goto(p)
+    else goto(p, ...(lastSegsRef.current[p] ?? []))
+  }, [])
 
   let content
   if (loading) {

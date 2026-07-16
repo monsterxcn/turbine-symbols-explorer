@@ -153,10 +153,10 @@ function SectionBlock({
 /* ============ 搜索页 ============ */
 
 /**
- * 搜索页。路由即状态：#/search/<query>
- * 空查询时搜索框居于页面中部（hero 态）；输入后柔和过渡吸顶。
- * 发送问题后进入 AI 对话模式：输入框加高为多行、支持附件上传与连续追问；
- * 回复做 Markdown 渲染，变量链接新标签页打开，返回时对话不丢失。
+ * 搜索页。路由即状态：#/search/<query>（切页返回由 App 记忆恢复）。
+ * 普通搜索：hero 居中 → 输入吸顶；右侧上传按钮可直接携附件进入 AI 问答。
+ * AI 问答模式：对话区在上，大输入框吸附底部（多行自适应、附件、连续追问）；
+ * 会话按数据源持久化，切页返回不丢。
  */
 export function SearchPage({ doc, params }: Props) {
   const routeQuery = params[0] ?? ''
@@ -172,16 +172,18 @@ export function SearchPage({ doc, params }: Props) {
 
   const index = useMemo(() => buildSearchIndex(doc), [doc])
   const chat = useAiChat(doc, index)
-  const aiMode = chat.active
+  // AI 模式：有会话（含持久化恢复）或用户主动进入（如先传附件）
+  const [aiEntered, setAiEntered] = useState(() => chat.turns.length > 0)
+  const aiMode = aiEntered || chat.active
 
-  // 外部路由变化（前进/后退、数据源切换）时同步输入框
+  // 外部路由变化（前进/后退、切页恢复）时同步输入框
   useEffect(() => {
     setQuery(routeQuery)
   }, [routeQuery])
 
   // 挂载自动聚焦；全局快捷键（/ 或 Ctrl+K）再次触发时也重新聚焦
   useEffect(() => {
-    inputRef.current?.focus()
+    ;(draftRef.current ?? inputRef.current)?.focus()
     const onFocusRequest = () => {
       const target = draftRef.current ?? inputRef.current
       target?.focus()
@@ -189,7 +191,13 @@ export function SearchPage({ doc, params }: Props) {
     }
     window.addEventListener('pts-search-focus', onFocusRequest)
     return () => window.removeEventListener('pts-search-focus', onFocusRequest)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // 进入 AI 模式时聚焦底部输入框
+  useEffect(() => {
+    if (aiMode) window.setTimeout(() => draftRef.current?.focus(), 60)
+  }, [aiMode])
 
   // 对话更新时滚到底部
   useEffect(() => {
@@ -224,15 +232,16 @@ export function SearchPage({ doc, params }: Props) {
   }
   useEffect(() => () => window.clearTimeout(debounceRef.current), [])
 
-  /** 首问：以当前搜索词开启对话 */
+  /** 首问：以当前搜索词开启对话（进入 AI 模式） */
   const startAi = () => {
     const question = query.trim()
-    if (!question) return
+    if (!question && !attachment) return
+    setAiEntered(true)
     chat.ask(question, attachment)
     setAttachment(null)
   }
 
-  /** 追问：AI 模式下发送多行输入 */
+  /** 追问：底部输入框发送 */
   const sendDraft = () => {
     const question = draft.trim()
     if (!question && !attachment) return
@@ -244,6 +253,7 @@ export function SearchPage({ doc, params }: Props) {
 
   const closeAi = () => {
     chat.reset()
+    setAiEntered(false)
     setDraft('')
     setAttachment(null)
     window.setTimeout(() => inputRef.current?.focus(), 30)
@@ -259,6 +269,8 @@ export function SearchPage({ doc, params }: Props) {
           ? `${raw.slice(0, ATTACHMENT_LIMIT)}\n…（附件过长，已截断，原始 ${raw.length} 字符）`
           : raw
       setAttachment({ name: file.name, text })
+      // 携带附件自动进入 AI 问答模式（首问也可上传）
+      setAiEntered(true)
     } catch {
       setAttachment(null)
     }
@@ -287,9 +299,9 @@ export function SearchPage({ doc, params }: Props) {
         </div>
       </div>
 
-      <div className={`search-body${docked ? ' docked' : ''}`}>
-        <div className="search-hero">
-          {!aiMode ? (
+      <div className={`search-body${docked ? ' docked' : ''}${aiMode ? ' ai' : ''}`}>
+        {!aiMode && (
+          <div className="search-hero">
             <div className="search-bar">
               <IconSearch size={18} />
               <input
@@ -311,73 +323,23 @@ export function SearchPage({ doc, params }: Props) {
                   ✕
                 </button>
               )}
-            </div>
-          ) : (
-            <div className="search-bar ai-mode">
-              <IconSparkle size={18} className="ai-mode-icon" />
-              <div className="ai-input-wrap">
-                {attachment && (
-                  <span className="ai-attach-chip">
-                    📎 {attachment.name}
-                    <button onClick={() => setAttachment(null)} aria-label="移除附件">✕</button>
-                  </span>
-                )}
-                <textarea
-                  ref={draftRef}
-                  value={draft}
-                  rows={1}
-                  onChange={(e) => {
-                    setDraft(e.target.value)
-                    e.target.style.height = 'auto'
-                    e.target.style.height = `${Math.min(e.target.scrollHeight, 132)}px`
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                      e.preventDefault()
-                      sendDraft()
-                    }
-                  }}
-                  placeholder="继续追问，或补充故障数据与现象…（Shift+Enter 换行）"
-                  aria-label="向 AI 追问"
-                  spellCheck={false}
-                />
-              </div>
               <button
-                className="ai-tool-btn"
+                className="ai-tool-btn bar-upload"
                 onClick={() => fileRef.current?.click()}
-                title="上传附件（故障记录、日志等文本文件）"
-                aria-label="上传附件"
+                title="上传附件问 AI（故障记录、日志等文本文件）"
+                aria-label="上传附件问 AI"
               >
                 <IconUpload size={17} />
               </button>
-              <button
-                className="ai-send-btn"
-                onClick={sendDraft}
-                disabled={chat.status === 'running' || (!draft.trim() && !attachment)}
-                title="发送"
-                aria-label="发送"
-              >
-                <IconSparkle size={16} />
-              </button>
-              <input
-                ref={fileRef}
-                type="file"
-                accept=".txt,.log,.csv,.md,.json,.xml"
-                hidden
-                onChange={(e) => {
-                  void onPickFile(e.target.files)
-                  e.target.value = ''
-                }}
-              />
             </div>
-          )}
-          <div className={`search-ai-row${docked && !aiMode && query.trim() ? ' visible' : ''}`}>
-            <button className="ai-ask" onClick={startAi}>
-              <IconSparkle size={15} />
-              问 AI：<b>{query.trim()}</b>
-            </button>
+            <div className={`search-ai-row${docked && query.trim() ? ' visible' : ''}`}>
+              <button className="ai-ask" onClick={startAi}>
+                <IconSparkle size={15} />
+                问 AI：<b>{query.trim()}</b>
+              </button>
+            </div>
           </div>
-        </div>
+        )}
 
         <div className="search-scroll-area">
           <div className="search-fade" aria-hidden />
@@ -411,7 +373,8 @@ export function SearchPage({ doc, params }: Props) {
                   </button>
                 </div>
                 <p className="se-tip">
-                  也可以直接输入一个问题（如“发电机超速为什么触发”），按 Enter 让 AI 结合程序逻辑与检修经验解读
+                  也可以直接输入一个问题（如“发电机超速为什么触发”）按 Enter 问 AI，
+                  或点搜索框右侧上传故障记录让 AI 结合程序逻辑与检修经验分析
                 </p>
               </div>
             ) : hits.length === 0 ? (
@@ -436,6 +399,73 @@ export function SearchPage({ doc, params }: Props) {
             )}
           </div>
         </div>
+
+        {aiMode && (
+          <div className="ai-composer">
+            <div className="ai-composer-inner">
+              <IconSparkle size={19} className="ai-mode-icon" />
+              <div className="ai-input-wrap">
+                {attachment && (
+                  <span className="ai-attach-chip">
+                    📎 {attachment.name}
+                    <button onClick={() => setAttachment(null)} aria-label="移除附件">✕</button>
+                  </span>
+                )}
+                <textarea
+                  ref={draftRef}
+                  value={draft}
+                  rows={1}
+                  onChange={(e) => {
+                    setDraft(e.target.value)
+                    e.target.style.height = 'auto'
+                    e.target.style.height = `${Math.min(e.target.scrollHeight, 160)}px`
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault()
+                      sendDraft()
+                    }
+                  }}
+                  placeholder={
+                    chat.turns.length === 0
+                      ? '描述故障现象或直接提问，可配合附件…（Shift+Enter 换行）'
+                      : '继续追问，或补充故障数据与现象…（Shift+Enter 换行）'
+                  }
+                  aria-label="向 AI 提问"
+                  spellCheck={false}
+                />
+              </div>
+              <button
+                className="ai-tool-btn"
+                onClick={() => fileRef.current?.click()}
+                title="上传附件（故障记录、日志等文本文件）"
+                aria-label="上传附件"
+              >
+                <IconUpload size={18} />
+              </button>
+              <button
+                className="ai-send-btn"
+                onClick={sendDraft}
+                disabled={chat.status === 'running' || (!draft.trim() && !attachment)}
+                title="发送"
+                aria-label="发送"
+              >
+                <IconSparkle size={17} />
+              </button>
+            </div>
+          </div>
+        )}
+
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".txt,.log,.csv,.md,.json,.xml"
+          hidden
+          onChange={(e) => {
+            void onPickFile(e.target.files)
+            e.target.value = ''
+          }}
+        />
       </div>
 
       {configOpen && <AiConfigDialog onClose={() => setConfigOpen(false)} />}

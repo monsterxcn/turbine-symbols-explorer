@@ -4512,3 +4512,94 @@ h4.md-h {
     max-width: 94%;
   }
 }
+
+/* ============ AI 底部输入区（大气版 composer） ============ */
+.search-bar .ai-tool-btn.bar-upload {
+  width: 30px;
+  height: 30px;
+  margin-right: -4px;
+}
+
+.search-body.ai .search-scroll-area {
+  position: relative;
+}
+
+/* 对话区底部与 composer 的柔和衔接 */
+.search-body.ai .search-scroll-area::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 18px;
+  background: linear-gradient(transparent, var(--md-surface));
+  pointer-events: none;
+  z-index: 2;
+}
+
+.ai-composer {
+  flex: none;
+  padding: 6px 16px 16px;
+  animation: composer-rise 0.42s cubic-bezier(0.2, 0, 0, 1);
+}
+
+@keyframes composer-rise {
+  from {
+    transform: translateY(26px);
+    opacity: 0;
+  }
+}
+
+.ai-composer-inner {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 13px 13px 13px 20px;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 26px;
+  background: var(--md-surface-container);
+  box-shadow: var(--md-shadow-2);
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.ai-composer-inner:focus-within {
+  border-color: var(--md-primary);
+  box-shadow: var(--md-shadow-3);
+}
+
+.ai-composer .ai-mode-icon {
+  flex: none;
+  color: var(--md-primary);
+  margin-bottom: 8px;
+}
+
+.ai-composer .ai-input-wrap textarea {
+  min-height: 26px;
+  max-height: 160px;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.ai-composer .ai-tool-btn {
+  width: 38px;
+  height: 38px;
+}
+
+.ai-composer .ai-send-btn {
+  width: 38px;
+  height: 38px;
+  box-shadow: var(--md-shadow-1);
+}
+
+@media (max-width: 700px) {
+  .ai-composer {
+    padding: 4px 10px 12px;
+  }
+
+  .ai-composer-inner {
+    padding: 10px 10px 10px 15px;
+    border-radius: 22px;
+  }
+}

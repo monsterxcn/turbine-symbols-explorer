@@ -141,20 +141,32 @@ const withAttachment = (content: string, attachment?: ChatAttachment | null): st
     ? `${content}\n\n【用户上传附件 ${attachment.name}（截取）】\n${attachment.text}`
     : content
 
+interface PersistedChat {
+  turns: ChatTurn[]
+  history: ChatMessage[]
+  entityLabels: string[]
+  contextText: string
+}
+
+/** 会话按 symbols 文档持久化：切换页面后回到搜索页对话仍在（刷新页面清空） */
+const CHAT_STORE = new WeakMap<SymbolsDoc, PersistedChat>()
+
 /** 多轮 AI 对话：首轮注入 RAG 上下文，后续追问沿用同一会话历史 */
 export function useAiChat(doc: SymbolsDoc, index: SearchEntry[]): AiChat {
-  const [turns, setTurns] = useState<ChatTurn[]>([])
+  const persisted = CHAT_STORE.get(doc)
+  const [turns, setTurns] = useState<ChatTurn[]>(persisted?.turns ?? [])
   const [status, setStatus] = useState<AiChatStatus>('idle')
   const [error, setError] = useState('')
-  const [entityLabels, setEntityLabels] = useState<string[]>([])
-  const [contextText, setContextText] = useState('')
-  const historyRef = useRef<ChatMessage[]>([])
+  const [entityLabels, setEntityLabels] = useState<string[]>(persisted?.entityLabels ?? [])
+  const [contextText, setContextText] = useState(persisted?.contextText ?? '')
+  const historyRef = useRef<ChatMessage[]>(persisted?.history ?? [])
   const abortRef = useRef<AbortController | null>(null)
   const seqRef = useRef(0)
 
   const reset = useCallback(() => {
     seqRef.current += 1
     abortRef.current?.abort()
+    CHAT_STORE.delete(docRef.current)
     historyRef.current = []
     setTurns([])
     setStatus('idle')
@@ -163,15 +175,34 @@ export function useAiChat(doc: SymbolsDoc, index: SearchEntry[]): AiChat {
     setContextText('')
   }, [])
 
-  // 数据源切换时对话失效；卸载时中断流
+  // 数据源切换时加载对应文档的会话；卸载时中断流（已生成部分保留展示）
   const docRef = useRef(doc)
   useEffect(() => {
     if (docRef.current !== doc) {
       docRef.current = doc
-      reset()
+      seqRef.current += 1
+      abortRef.current?.abort()
+      const next = CHAT_STORE.get(doc)
+      historyRef.current = next?.history ?? []
+      setTurns(next?.turns ?? [])
+      setStatus('idle')
+      setError('')
+      setEntityLabels(next?.entityLabels ?? [])
+      setContextText(next?.contextText ?? '')
     }
-  }, [doc, reset])
+  }, [doc])
   useEffect(() => () => abortRef.current?.abort(), [])
+
+  // 持久化会话（turns/labels/context 变化或流结束时）
+  useEffect(() => {
+    if (turns.length === 0) return
+    CHAT_STORE.set(doc, {
+      turns,
+      history: historyRef.current,
+      entityLabels,
+      contextText,
+    })
+  }, [doc, turns, entityLabels, contextText, status])
 
   const runStream = useCallback(async () => {
     const config = loadAiConfig()
