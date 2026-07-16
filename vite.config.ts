@@ -21,6 +21,7 @@ const buildInfo = {
 
 // https://vite.dev/config/
 export default defineConfig({
+  base: '/symbols/',
   plugins: [react()],
   define: {
     __APP_BUILD_INFO__: JSON.stringify(buildInfo),
