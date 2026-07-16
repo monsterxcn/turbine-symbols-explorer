@@ -4603,3 +4603,27 @@ h4.md-h {
     border-radius: 22px;
   }
 }
+
+/* 系统配置内的 AI 接口行 */
+.setting-ai {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.setting-ai-summary {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--md-on-surface-variant);
+  max-width: 300px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.setting-ai .btn.text {
+  font-size: 12.5px;
+  padding: 5px 12px;
+}

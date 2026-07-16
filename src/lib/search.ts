@@ -108,7 +108,7 @@ export function buildSearchIndex(doc: SymbolsDoc): SearchEntry[] {
         zh: alarm.zh,
         kind: 'alarm',
         kindZh: '报警',
-        context: `${ALARM_CATEGORY_ZH[alarm.category]?.zh ?? alarm.category}`,
+        context: `${ALARM_CATEGORY_ZH[alarm.category]?.zh ?? ''} ${alarm.category}`.trim(),
         fields,
         route: ['alarms', alarm.category, alarm.name],
       })

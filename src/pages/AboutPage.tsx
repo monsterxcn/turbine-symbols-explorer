@@ -178,26 +178,24 @@ export function AboutPage({ doc }: Props) {
             ]}
             onChange={(value) => updateSettings({ theme: value })}
           />
-          <p className="about-note">配置保存在本浏览器中；标记"规划中"的选项将在对应功能上线后开放。</p>
-        </section>
-
-        {/* ---------- AI 问答配置 ---------- */}
-        <section className="about-section">
-          <h2>AI 问答配置 <span className="en">AI Settings</span></h2>
-          <div className="about-kv">
-            <div><span>状态</span><b>{aiConfigured(aiConfig) ? '✅ 已配置' : '未配置——填写后搜索页即可提问'}</b></div>
-            <div><span>API 地址</span><b className="kv-mono kv-wrap">{aiConfig.baseUrl || '—'}</b></div>
-            <div><span>模型名</span><b className="kv-mono">{aiConfig.model || '—'}</b></div>
-            <div><span>API Key</span><b className="kv-mono">{maskKey(aiConfig.apiKey)}</b></div>
-          </div>
-          <div className="about-actions">
-            <button className="btn filled" onClick={() => setAiConfigOpen(true)}>
-              {aiConfigured(aiConfig) ? '修改配置' : '立即配置'}
-            </button>
+          <div className="setting-row">
+            <div className="setting-label">
+              <span>AI 问答接口</span>
+              <small className="en">AI Endpoint</small>
+            </div>
+            <div className="setting-ai">
+              <span className="setting-ai-summary" title={aiConfig.baseUrl || undefined}>
+                {aiConfigured(aiConfig) ? `${aiConfig.model} · ${maskKey(aiConfig.apiKey)}` : '未配置'}
+              </span>
+              <button className="btn text" onClick={() => setAiConfigOpen(true)}>
+                {aiConfigured(aiConfig) ? '修改' : '配置'}
+              </button>
+            </div>
           </div>
           <p className="about-note">
-            接口为 OpenAI 兼容协议，配置仅存于本浏览器 localStorage；请求由浏览器直发，需接口允许跨域（CORS）。
-            提问时会自动注入 symbols 程序逻辑、领域知识与对应主控品牌的检修经验。
+            配置保存在本浏览器中；标记"规划中"的选项将在对应功能上线后开放。
+            AI 接口为 OpenAI 兼容协议（浏览器直发请求，需允许 CORS），提问时自动注入
+            symbols 程序逻辑、领域知识与对应主控品牌的检修经验。
           </p>
         </section>
 
