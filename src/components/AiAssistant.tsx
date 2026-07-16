@@ -2,11 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { SymbolsDoc } from '../types'
 import type { SearchEntry } from '../lib/search'
 import {
+  activeAiConfig,
   aiConfigured,
-  loadAiConfig,
-  saveAiConfig,
+  genProfileId,
+  loadAiProfiles,
+  saveAiProfiles,
   streamChat,
-  type AiConfig,
+  type AiProfile,
   type ChatMessage,
 } from '../lib/ai'
 import { buildAiMessages } from '../lib/aiContext'
@@ -21,8 +23,20 @@ interface ConfigProps {
   onSaved?: () => void
 }
 
+const emptyProfile = (): AiProfile => ({ id: genProfileId(), baseUrl: '', apiKey: '', model: '' })
+
+/** AI 接口配置弹窗：支持多个配置档案，右上分段切换生效档案在关于页完成 */
 export function AiConfigDialog({ onClose, onSaved }: ConfigProps) {
-  const [config, setConfig] = useState<AiConfig>(loadAiConfig)
+  const [state, setState] = useState(() => {
+    const loaded = loadAiProfiles()
+    if (loaded.profiles.length === 0) {
+      const draft = emptyProfile()
+      return { profiles: [draft], activeId: draft.id }
+    }
+    return loaded
+  })
+  const [editingId, setEditingId] = useState(() => state.activeId || state.profiles[0]?.id || '')
+  const editing = state.profiles.find((p) => p.id === editingId) ?? state.profiles[0]
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -32,13 +46,36 @@ export function AiConfigDialog({ onClose, onSaved }: ConfigProps) {
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  const set = (patch: Partial<AiConfig>) => setConfig((prev) => ({ ...prev, ...patch }))
-  const save = () => {
-    saveAiConfig({
-      baseUrl: config.baseUrl.trim(),
-      apiKey: config.apiKey.trim(),
-      model: config.model.trim(),
+  const set = (patchValue: Partial<AiProfile>) =>
+    setState((prev) => ({
+      ...prev,
+      profiles: prev.profiles.map((p) => (p.id === editing.id ? { ...p, ...patchValue } : p)),
+    }))
+
+  const addProfile = () => {
+    const draft = emptyProfile()
+    setState((prev) => ({ ...prev, profiles: [...prev.profiles, draft] }))
+    setEditingId(draft.id)
+  }
+
+  const removeEditing = () => {
+    setState((prev) => {
+      const profiles = prev.profiles.filter((p) => p.id !== editing.id)
+      const next = profiles.length > 0 ? profiles : [emptyProfile()]
+      const activeId = next.some((p) => p.id === prev.activeId) ? prev.activeId : next[0].id
+      window.setTimeout(() => setEditingId(next[0].id), 0)
+      return { profiles: next, activeId }
     })
+  }
+
+  const save = () => {
+    const profiles = state.profiles
+      .map((p) => ({ ...p, baseUrl: p.baseUrl.trim(), apiKey: p.apiKey.trim(), model: p.model.trim() }))
+      .filter((p) => p.baseUrl || p.model || p.apiKey)
+    const activeId = profiles.some((p) => p.id === state.activeId)
+      ? state.activeId
+      : (profiles[0]?.id ?? '')
+    saveAiProfiles({ profiles, activeId })
     onClose()
     onSaved?.()
   }
@@ -61,10 +98,29 @@ export function AiConfigDialog({ onClose, onSaved }: ConfigProps) {
           </button>
         </div>
         <div className="modal-body">
+          <div className="ai-profile-tabs" role="tablist" aria-label="配置档案">
+            {state.profiles.map((p) => (
+              <button
+                key={p.id}
+                role="tab"
+                aria-selected={p.id === editing.id}
+                className={`ai-profile-tab${p.id === editing.id ? ' active' : ''}`}
+                title={p.baseUrl || undefined}
+                onClick={() => setEditingId(p.id)}
+              >
+                {p.model || '未命名'}
+                {p.id === state.activeId && <i>生效中</i>}
+              </button>
+            ))}
+            <button className="ai-profile-tab add" onClick={addProfile} title="新增配置">
+              ＋ 新增
+            </button>
+          </div>
+
           <label className="ai-field">
             <span>API 地址 <small>OpenAI 兼容，如 https://api.example.com/v1</small></span>
             <input
-              value={config.baseUrl}
+              value={editing.baseUrl}
               onChange={(e) => set({ baseUrl: e.target.value })}
               placeholder="https://api.example.com/v1"
               autoComplete="off"
@@ -74,7 +130,7 @@ export function AiConfigDialog({ onClose, onSaved }: ConfigProps) {
           <label className="ai-field">
             <span>API Key <small>仅保存在本浏览器 localStorage，不会上传</small></span>
             <input
-              value={config.apiKey}
+              value={editing.apiKey}
               onChange={(e) => set({ apiKey: e.target.value })}
               placeholder="sk-…"
               type="password"
@@ -82,9 +138,9 @@ export function AiConfigDialog({ onClose, onSaved }: ConfigProps) {
             />
           </label>
           <label className="ai-field">
-            <span>模型名 <small>如 deepseek-chat、qwen-plus、gpt-4o-mini</small></span>
+            <span>模型名 <small>如 deepseek-chat、qwen-plus、gpt-4o-mini（同时作为档案名）</small></span>
             <input
-              value={config.model}
+              value={editing.model}
               onChange={(e) => set({ model: e.target.value })}
               placeholder="model-name"
               autoComplete="off"
@@ -92,14 +148,14 @@ export function AiConfigDialog({ onClose, onSaved }: ConfigProps) {
             />
           </label>
           <p className="ai-config-note">
-            请求由浏览器直接发起（本站无后端），接口需允许跨域（CORS）。每次提问会将检索到的
-            symbols 逻辑、领域知识与检修经验注入 prompt，模型只依据这些资料作答。
+            可保存多个接口配置，在关于页"系统配置 → AI 问答接口"中一键切换生效档案。
+            请求由浏览器直接发起（本站无后端），接口需允许跨域（CORS）。
           </p>
           <div className="modal-actions">
+            <button className="btn text danger" onClick={removeEditing}>删除此配置</button>
+            <span className="modal-actions-spacer" />
             <button className="btn text" onClick={onClose}>取消</button>
-            <button className="btn filled" onClick={save} disabled={!config.baseUrl.trim() || !config.model.trim()}>
-              保存
-            </button>
+            <button className="btn filled" onClick={save}>保存全部</button>
           </div>
         </div>
       </div>
@@ -205,7 +261,7 @@ export function useAiChat(doc: SymbolsDoc, index: SearchEntry[]): AiChat {
   }, [doc, turns, entityLabels, contextText, status])
 
   const runStream = useCallback(async () => {
-    const config = loadAiConfig()
+    const config = activeAiConfig()
     if (!aiConfigured(config)) {
       setStatus('unconfigured')
       return
@@ -256,7 +312,7 @@ export function useAiChat(doc: SymbolsDoc, index: SearchEntry[]): AiChat {
     (question: string, attachment?: ChatAttachment | null) => {
       const trimmed = question.trim()
       if (!trimmed && !attachment) return
-      if (!aiConfigured(loadAiConfig())) {
+      if (!aiConfigured(activeAiConfig())) {
         setStatus('unconfigured')
         return
       }

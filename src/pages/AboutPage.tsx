@@ -4,7 +4,7 @@ import { useData } from '../lib/DataContextStore'
 import { collectAlarms } from '../lib/alarms'
 import { CHANNEL_GROUPS, channelsInGroup } from '../lib/channels'
 import { ALARM_CATEGORY_ZH } from '../lib/zh'
-import { aiConfigured, loadAiConfig } from '../lib/ai'
+import { loadAiProfiles, setActiveAiProfile } from '../lib/ai'
 import { AiConfigDialog } from '../components/AiAssistant'
 import {
   updateSettings,
@@ -82,17 +82,10 @@ function DocNote({ title, en, children }: { title: string; en: string; children:
 
 /* ============ 关于页 ============ */
 
-/** API Key 脱敏展示 */
-const maskKey = (key: string): string => {
-  if (!key) return '未设置'
-  if (key.length <= 8) return '已设置（●●●）'
-  return `${key.slice(0, 4)}····${key.slice(-4)}`
-}
-
 export function AboutPage({ doc }: Props) {
   const settings = useSettings()
   const [aiConfigOpen, setAiConfigOpen] = useState(false)
-  const [aiConfig, setAiConfig] = useState(loadAiConfig)
+  const [aiProfiles, setAiProfiles] = useState(loadAiProfiles)
   const { sources, activeId } = useData()
   const activeSource = sources.find((source) => source.id === activeId)
 
@@ -184,11 +177,27 @@ export function AboutPage({ doc }: Props) {
               <small className="en">AI Endpoint</small>
             </div>
             <div className="setting-ai">
-              <span className="setting-ai-summary" title={aiConfig.baseUrl || undefined}>
-                {aiConfigured(aiConfig) ? `${aiConfig.model} · ${maskKey(aiConfig.apiKey)}` : '未配置'}
-              </span>
+              {aiProfiles.profiles.length > 0 && (
+                <div className="seg" role="radiogroup" aria-label="AI 问答接口">
+                  {aiProfiles.profiles.map((profile) => (
+                    <button
+                      key={profile.id}
+                      className={`seg-item${profile.id === aiProfiles.activeId ? ' active' : ''}`}
+                      role="radio"
+                      aria-checked={profile.id === aiProfiles.activeId}
+                      title={profile.baseUrl || undefined}
+                      onClick={() => {
+                        setActiveAiProfile(profile.id)
+                        setAiProfiles(loadAiProfiles())
+                      }}
+                    >
+                      {profile.model || '未命名'}
+                    </button>
+                  ))}
+                </div>
+              )}
               <button className="btn text" onClick={() => setAiConfigOpen(true)}>
-                {aiConfigured(aiConfig) ? '修改' : '配置'}
+                {aiProfiles.profiles.length > 0 ? '管理' : '配置'}
               </button>
             </div>
           </div>
@@ -390,7 +399,7 @@ export function AboutPage({ doc }: Props) {
         <AiConfigDialog
           onClose={() => {
             setAiConfigOpen(false)
-            setAiConfig(loadAiConfig())
+            setAiProfiles(loadAiProfiles())
           }}
         />
       )}

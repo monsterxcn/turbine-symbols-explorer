@@ -4627,3 +4627,65 @@ h4.md-h {
   font-size: 12.5px;
   padding: 5px 12px;
 }
+
+/* AI 配置档案页签 */
+.ai-profile-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.ai-profile-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-family: var(--font-mono);
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface);
+  color: var(--md-on-surface-variant);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.ai-profile-tab:hover {
+  background: var(--md-surface-container-high);
+}
+
+.ai-profile-tab.active {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  border-color: transparent;
+  font-weight: 600;
+}
+
+.ai-profile-tab i {
+  font-style: normal;
+  font-size: 10px;
+  font-family: inherit;
+  background: var(--md-surface-container);
+  border-radius: 999px;
+  padding: 0 6px;
+  line-height: 15px;
+}
+
+.ai-profile-tab.add {
+  font-family: inherit;
+  color: var(--md-primary);
+  border-style: dashed;
+}
+
+.modal-actions-spacer {
+  flex: 1;
+}
+
+.btn.text.danger {
+  color: var(--md-error);
+}
+
+.setting-ai .seg {
+  flex-wrap: wrap;
+}

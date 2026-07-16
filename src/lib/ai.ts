@@ -10,27 +10,82 @@ export interface AiConfig {
   model: string
 }
 
-const STORAGE_KEY = 'pts.aiConfig'
+/** 一条可切换的接口配置档案 */
+export interface AiProfile extends AiConfig {
+  id: string
+}
 
-export function loadAiConfig(): AiConfig {
+export interface AiProfilesState {
+  profiles: AiProfile[]
+  /** 当前生效的档案 id */
+  activeId: string
+}
+
+const PROFILES_KEY = 'pts.aiProfiles'
+const LEGACY_KEY = 'pts.aiConfig'
+
+export const genProfileId = (): string =>
+  `p${Date.now().toString(36)}${Math.floor(Math.random() * 46656).toString(36)}`
+
+/** 读取全部配置档案；自动迁移旧的单配置存储 */
+export function loadAiProfiles(): AiProfilesState {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    const raw = localStorage.getItem(PROFILES_KEY)
     if (raw) {
-      const parsed = JSON.parse(raw) as Partial<AiConfig>
-      return {
-        baseUrl: parsed.baseUrl ?? '',
-        apiKey: parsed.apiKey ?? '',
-        model: parsed.model ?? '',
+      const parsed = JSON.parse(raw) as Partial<AiProfilesState>
+      const profiles = (parsed.profiles ?? [])
+        .filter((p): p is AiProfile => Boolean(p && typeof p.id === 'string'))
+        .map((p) => ({ id: p.id, baseUrl: p.baseUrl ?? '', apiKey: p.apiKey ?? '', model: p.model ?? '' }))
+      const activeId = profiles.some((p) => p.id === parsed.activeId)
+        ? (parsed.activeId as string)
+        : (profiles[0]?.id ?? '')
+      return { profiles, activeId }
+    }
+    const legacy = localStorage.getItem(LEGACY_KEY)
+    if (legacy) {
+      const c = JSON.parse(legacy) as Partial<AiConfig>
+      if (c.baseUrl || c.model) {
+        const profile: AiProfile = {
+          id: genProfileId(),
+          baseUrl: c.baseUrl ?? '',
+          apiKey: c.apiKey ?? '',
+          model: c.model ?? '',
+        }
+        const state = { profiles: [profile], activeId: profile.id }
+        localStorage.setItem(PROFILES_KEY, JSON.stringify(state))
+        return state
       }
     }
   } catch {
     /* 配置损坏时按未配置处理 */
   }
-  return { baseUrl: '', apiKey: '', model: '' }
+  return { profiles: [], activeId: '' }
 }
 
-export function saveAiConfig(config: AiConfig) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(config))
+export function saveAiProfiles(state: AiProfilesState) {
+  try {
+    localStorage.setItem(PROFILES_KEY, JSON.stringify(state))
+  } catch {
+    /* 隐私模式等场景仅本次会话生效 */
+  }
+}
+
+/** 切换生效档案 */
+export function setActiveAiProfile(id: string) {
+  const state = loadAiProfiles()
+  if (state.profiles.some((p) => p.id === id)) {
+    state.activeId = id
+    saveAiProfiles(state)
+  }
+}
+
+/** 当前生效的接口配置（无档案时字段为空串） */
+export function activeAiConfig(): AiConfig {
+  const state = loadAiProfiles()
+  const profile = state.profiles.find((p) => p.id === state.activeId)
+  return profile
+    ? { baseUrl: profile.baseUrl, apiKey: profile.apiKey, model: profile.model }
+    : { baseUrl: '', apiKey: '', model: '' }
 }
 
 export const aiConfigured = (config: AiConfig): boolean =>
