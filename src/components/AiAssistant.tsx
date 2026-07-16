@@ -1,15 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { SymbolsDoc } from '../types'
 import type { SearchEntry } from '../lib/search'
-import { aiConfigured, loadAiConfig, saveAiConfig, streamChat, type AiConfig } from '../lib/ai'
+import {
+  aiConfigured,
+  loadAiConfig,
+  saveAiConfig,
+  streamChat,
+  type AiConfig,
+  type ChatMessage,
+} from '../lib/ai'
 import { buildAiMessages } from '../lib/aiContext'
+import { Markdown } from './Markdown'
 import { IconClose, IconSparkle, IconStop } from './icons'
 
 /* ============ AI 配置弹窗 ============ */
 
 interface ConfigProps {
   onClose: () => void
-  /** 保存后回调（用于继续被打断的提问） */
+  /** 保存后回调（如刷新展示、继续被打断的提问） */
   onSaved?: () => void
 }
 
@@ -85,7 +93,7 @@ export function AiConfigDialog({ onClose, onSaved }: ConfigProps) {
           </label>
           <p className="ai-config-note">
             请求由浏览器直接发起（本站无后端），接口需允许跨域（CORS）。每次提问会将检索到的
-            symbols 逻辑与领域知识注入 prompt，模型只依据这些资料作答。
+            symbols 逻辑、领域知识与检修经验注入 prompt，模型只依据这些资料作答。
           </p>
           <div className="modal-actions">
             <button className="btn text" onClick={onClose}>取消</button>
@@ -99,134 +107,275 @@ export function AiConfigDialog({ onClose, onSaved }: ConfigProps) {
   )
 }
 
-/* ============ AI 回答面板 ============ */
+/* ============ 多轮对话状态 ============ */
 
-type AiStatus = 'running' | 'done' | 'stopped' | 'error' | 'unconfigured'
-
-interface PanelProps {
-  doc: SymbolsDoc
-  index: SearchEntry[]
-  question: string
-  onClose: () => void
-  onOpenConfig: () => void
+export interface ChatAttachment {
+  name: string
+  text: string
 }
 
-export function AiAnswerPanel({ doc, index, question, onClose, onOpenConfig }: PanelProps) {
-  const [status, setStatus] = useState<AiStatus>('running')
-  const [answer, setAnswer] = useState('')
+export interface ChatTurn {
+  role: 'user' | 'assistant'
+  content: string
+  attachmentName?: string
+}
+
+export type AiChatStatus = 'idle' | 'running' | 'error' | 'unconfigured'
+
+export interface AiChat {
+  turns: ChatTurn[]
+  status: AiChatStatus
+  error: string
+  entityLabels: string[]
+  contextText: string
+  /** 对话进行中（搜索页据此切换 AI 模式） */
+  active: boolean
+  ask: (question: string, attachment?: ChatAttachment | null) => void
+  stop: () => void
+  reset: () => void
+  retry: () => void
+}
+
+const withAttachment = (content: string, attachment?: ChatAttachment | null): string =>
+  attachment
+    ? `${content}\n\n【用户上传附件 ${attachment.name}（截取）】\n${attachment.text}`
+    : content
+
+/** 多轮 AI 对话：首轮注入 RAG 上下文，后续追问沿用同一会话历史 */
+export function useAiChat(doc: SymbolsDoc, index: SearchEntry[]): AiChat {
+  const [turns, setTurns] = useState<ChatTurn[]>([])
+  const [status, setStatus] = useState<AiChatStatus>('idle')
   const [error, setError] = useState('')
   const [entityLabels, setEntityLabels] = useState<string[]>([])
   const [contextText, setContextText] = useState('')
+  const historyRef = useRef<ChatMessage[]>([])
   const abortRef = useRef<AbortController | null>(null)
-  const runSeqRef = useRef(0)
+  const seqRef = useRef(0)
 
-  const run = useCallback(async () => {
+  const reset = useCallback(() => {
+    seqRef.current += 1
     abortRef.current?.abort()
-    const seq = (runSeqRef.current += 1)
+    historyRef.current = []
+    setTurns([])
+    setStatus('idle')
+    setError('')
+    setEntityLabels([])
+    setContextText('')
+  }, [])
+
+  // 数据源切换时对话失效；卸载时中断流
+  const docRef = useRef(doc)
+  useEffect(() => {
+    if (docRef.current !== doc) {
+      docRef.current = doc
+      reset()
+    }
+  }, [doc, reset])
+  useEffect(() => () => abortRef.current?.abort(), [])
+
+  const runStream = useCallback(async () => {
     const config = loadAiConfig()
     if (!aiConfigured(config)) {
       setStatus('unconfigured')
       return
     }
+    const seq = (seqRef.current += 1)
     setStatus('running')
-    setAnswer('')
     setError('')
-
-    const { messages, entityLabels: labels, contextText: context } = buildAiMessages(question, doc, index)
-    setEntityLabels(labels)
-    setContextText(context)
-
+    setTurns((prev) => [...prev, { role: 'assistant', content: '' }])
     const controller = new AbortController()
     abortRef.current = controller
+    let acc = ''
     try {
-      for await (const delta of streamChat(config, messages, controller.signal)) {
-        if (runSeqRef.current !== seq) return
-        setAnswer((prev) => prev + delta)
+      for await (const delta of streamChat(config, historyRef.current, controller.signal)) {
+        if (seqRef.current !== seq) return
+        acc += delta
+        setTurns((prev) => {
+          const next = [...prev]
+          next[next.length - 1] = { role: 'assistant', content: acc }
+          return next
+        })
       }
-      if (runSeqRef.current === seq) setStatus('done')
+      if (seqRef.current !== seq) return
+      historyRef.current = [...historyRef.current, { role: 'assistant', content: acc }]
+      setStatus('idle')
     } catch (err) {
-      if (runSeqRef.current !== seq) return
+      if (seqRef.current !== seq) return
       if (controller.signal.aborted) {
-        setStatus('stopped')
+        if (acc) historyRef.current = [...historyRef.current, { role: 'assistant', content: acc }]
+        setTurns((prev) =>
+          prev[prev.length - 1]?.role === 'assistant' && !prev[prev.length - 1].content
+            ? prev.slice(0, -1)
+            : prev,
+        )
+        setStatus('idle')
       } else {
+        setTurns((prev) =>
+          prev[prev.length - 1]?.role === 'assistant' && !prev[prev.length - 1].content
+            ? prev.slice(0, -1)
+            : prev,
+        )
         setStatus('error')
         setError(err instanceof Error ? err.message : String(err))
       }
     }
-  }, [question, doc, index])
+  }, [])
 
-  useEffect(() => {
-    void run()
-    return () => abortRef.current?.abort()
-  }, [run])
+  const ask = useCallback(
+    (question: string, attachment?: ChatAttachment | null) => {
+      const trimmed = question.trim()
+      if (!trimmed && !attachment) return
+      if (!aiConfigured(loadAiConfig())) {
+        setStatus('unconfigured')
+        return
+      }
+      abortRef.current?.abort()
+      if (historyRef.current.length === 0) {
+        const built = buildAiMessages(trimmed || `请分析附件 ${attachment?.name ?? ''}`, doc, index)
+        const messages = [...built.messages]
+        messages[messages.length - 1] = {
+          ...messages[messages.length - 1],
+          content: withAttachment(messages[messages.length - 1].content, attachment),
+        }
+        historyRef.current = messages
+        setEntityLabels(built.entityLabels)
+        setContextText(built.contextText)
+      } else {
+        historyRef.current = [
+          ...historyRef.current,
+          { role: 'user', content: withAttachment(trimmed || '（见附件）', attachment) },
+        ]
+      }
+      setTurns((prev) => [
+        ...prev,
+        { role: 'user', content: trimmed || '（附件分析）', attachmentName: attachment?.name },
+      ])
+      void runStream()
+    },
+    [doc, index, runStream],
+  )
 
-  const stop = () => {
+  const stop = useCallback(() => {
     abortRef.current?.abort()
-    setStatus('stopped')
+  }, [])
+
+  const retry = useCallback(() => {
+    if (historyRef.current.length === 0) return
+    if (historyRef.current[historyRef.current.length - 1]?.role === 'assistant') {
+      historyRef.current = historyRef.current.slice(0, -1)
+    }
+    setTurns((prev) => (prev[prev.length - 1]?.role === 'assistant' ? prev.slice(0, -1) : prev))
+    void runStream()
+  }, [runStream])
+
+  return {
+    turns,
+    status,
+    error,
+    entityLabels,
+    contextText,
+    active: turns.length > 0 || status === 'unconfigured',
+    ask,
+    stop,
+    reset,
+    retry,
   }
+}
+
+/* ============ 对话面板 ============ */
+
+interface PanelProps {
+  doc: SymbolsDoc
+  chat: AiChat
+  onClose: () => void
+  onOpenConfig: () => void
+}
+
+export function AiChatPanel({ doc, chat, onClose, onOpenConfig }: PanelProps) {
+  const running = chat.status === 'running'
+  const lastTurn = chat.turns[chat.turns.length - 1]
+  const thinking = running && lastTurn?.role === 'assistant' && !lastTurn.content
 
   return (
     <section className="ai-panel" aria-live="polite">
       <div className="ai-panel-head">
         <span className="ai-panel-title">
           <IconSparkle size={16} />
-          AI 解读
+          AI 问答
           <span className="en">AI Assistant</span>
         </span>
         <span className="ai-panel-actions">
-          {status === 'running' && (
-            <button className="btn text" onClick={stop}>
+          {running && (
+            <button className="btn text" onClick={chat.stop}>
               <IconStop size={13} /> 停止
             </button>
           )}
-          {(status === 'done' || status === 'stopped' || status === 'error') && (
-            <button className="btn text" onClick={() => void run()}>重新回答</button>
+          {!running && chat.turns.length > 0 && (
+            <button className="btn text" onClick={chat.reset}>清空对话</button>
           )}
-          <button className="icon-btn" onClick={onClose} aria-label="关闭 AI 回答">
+          <button className="icon-btn" onClick={onClose} aria-label="关闭 AI 问答">
             <IconClose size={16} />
           </button>
         </span>
       </div>
 
-      <div className="ai-question">{question}</div>
-
-      {entityLabels.length > 0 && (
+      {chat.entityLabels.length > 0 && (
         <div className="ai-entities">
           已注入逻辑：
-          {entityLabels.map((label) => (
+          {chat.entityLabels.map((label) => (
             <code key={label}>{label}</code>
           ))}
         </div>
       )}
 
-      {status === 'unconfigured' ? (
+      {chat.status === 'unconfigured' ? (
         <div className="ai-unconfigured">
-          <p>尚未配置 AI 接口。填入 API 地址、Key 与模型名后即可提问。</p>
+          <p>尚未配置 AI 接口。填入 API 地址、Key 与模型名后重新发送问题即可。</p>
           <button className="btn filled" onClick={onOpenConfig}>去配置</button>
         </div>
       ) : (
-        <>
-          {answer && <div className="ai-answer">{answer}</div>}
-          {status === 'running' && (
+        <div className="chat-turns">
+          {chat.turns.map((turn, i) =>
+            turn.role === 'user' ? (
+              <div className="chat-turn user" key={i}>
+                <div className="chat-bubble">
+                  {turn.content}
+                  {turn.attachmentName && <span className="chat-attach">📎 {turn.attachmentName}</span>}
+                </div>
+              </div>
+            ) : (
+              <div className="chat-turn assistant" key={i}>
+                {turn.content ? <Markdown text={turn.content} doc={doc} /> : null}
+              </div>
+            ),
+          )}
+          {thinking && (
             <div className="ai-status">
               <span className="spinner-s" aria-hidden />
-              {answer ? '生成中…' : '正在组装上下文并等待模型…'}
+              正在组装上下文并等待模型…
             </div>
           )}
-          {status === 'stopped' && <div className="ai-status">已停止生成。</div>}
-          {status === 'error' && (
+          {running && !thinking && (
+            <div className="ai-status">
+              <span className="spinner-s" aria-hidden />
+              生成中…
+            </div>
+          )}
+          {chat.status === 'error' && (
             <div className="ai-error">
-              请求失败：{error}
+              请求失败：{chat.error}
               <span>请检查 API 地址、Key、模型名，以及接口是否允许跨域（CORS）。</span>
+              <button className="btn text" onClick={chat.retry}>重试</button>
             </div>
           )}
-          {contextText && (
-            <details className="ai-context">
-              <summary>查看注入的上下文（{contextText.length} 字符）</summary>
-              <pre>{contextText}</pre>
-            </details>
-          )}
-        </>
+        </div>
+      )}
+
+      {chat.contextText && (
+        <details className="ai-context">
+          <summary>查看首轮注入的上下文（{chat.contextText.length} 字符）</summary>
+          <pre>{chat.contextText}</pre>
+        </details>
       )}
     </section>
   )

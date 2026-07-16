@@ -173,6 +173,14 @@ export const CREATION_STORY: StoryChapter[] = [
   },
   {
     date: '现在',
+    title: 'AI 问答长成了对话',
+    messages: [
+      { speaker: 'chuxia', text: 'AI 配置移到关于页；回复做 Markdown 渲染，变量保留虚线下划线并新标签页打开；进入问答后输入框变高、能传文件、变成对话方便跟进；上下文再注入主控品牌的检修经验。' },
+      { speaker: 'fable5', text: '单次问答长成了多轮对话：附件截取注入、流式回复可中断、Markdown 里每个变量都可跳详情且不丢当前会话。经验库按品牌与主题选取注入，系统提示词要求模型标注哪些结论来自程序逻辑、哪些来自经验推断。' },
+    ],
+  },
+  {
+    date: '现在',
     title: '第二个大脑：倍福主控进场',
     messages: [
       { speaker: 'chuxia', text: '这是倍福主控的 symbols 文件：状态转换和过滤器的位置都不一样，报警触发逻辑和硬件地址好像也没有。尽可能多展示倍福信息，对巴赫曼代码改动最小。' },

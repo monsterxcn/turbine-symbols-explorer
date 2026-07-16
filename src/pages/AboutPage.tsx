@@ -1,9 +1,11 @@
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import type { SymbolsDoc } from '../types'
 import { useData } from '../lib/DataContextStore'
 import { collectAlarms } from '../lib/alarms'
 import { CHANNEL_GROUPS, channelsInGroup } from '../lib/channels'
 import { ALARM_CATEGORY_ZH } from '../lib/zh'
+import { aiConfigured, loadAiConfig } from '../lib/ai'
+import { AiConfigDialog } from '../components/AiAssistant'
 import {
   updateSettings,
   useSettings,
@@ -80,8 +82,17 @@ function DocNote({ title, en, children }: { title: string; en: string; children:
 
 /* ============ 关于页 ============ */
 
+/** API Key 脱敏展示 */
+const maskKey = (key: string): string => {
+  if (!key) return '未设置'
+  if (key.length <= 8) return '已设置（●●●）'
+  return `${key.slice(0, 4)}····${key.slice(-4)}`
+}
+
 export function AboutPage({ doc }: Props) {
   const settings = useSettings()
+  const [aiConfigOpen, setAiConfigOpen] = useState(false)
+  const [aiConfig, setAiConfig] = useState(loadAiConfig)
   const { sources, activeId } = useData()
   const activeSource = sources.find((source) => source.id === activeId)
 
@@ -168,6 +179,26 @@ export function AboutPage({ doc }: Props) {
             onChange={(value) => updateSettings({ theme: value })}
           />
           <p className="about-note">配置保存在本浏览器中；标记"规划中"的选项将在对应功能上线后开放。</p>
+        </section>
+
+        {/* ---------- AI 问答配置 ---------- */}
+        <section className="about-section">
+          <h2>AI 问答配置 <span className="en">AI Settings</span></h2>
+          <div className="about-kv">
+            <div><span>状态</span><b>{aiConfigured(aiConfig) ? '✅ 已配置' : '未配置——填写后搜索页即可提问'}</b></div>
+            <div><span>API 地址</span><b className="kv-mono kv-wrap">{aiConfig.baseUrl || '—'}</b></div>
+            <div><span>模型名</span><b className="kv-mono">{aiConfig.model || '—'}</b></div>
+            <div><span>API Key</span><b className="kv-mono">{maskKey(aiConfig.apiKey)}</b></div>
+          </div>
+          <div className="about-actions">
+            <button className="btn filled" onClick={() => setAiConfigOpen(true)}>
+              {aiConfigured(aiConfig) ? '修改配置' : '立即配置'}
+            </button>
+          </div>
+          <p className="about-note">
+            接口为 OpenAI 兼容协议，配置仅存于本浏览器 localStorage；请求由浏览器直发，需接口允许跨域（CORS）。
+            提问时会自动注入 symbols 程序逻辑、领域知识与对应主控品牌的检修经验。
+          </p>
         </section>
 
         {/* ---------- 解析说明 ---------- */}
@@ -356,6 +387,15 @@ export function AboutPage({ doc }: Props) {
           </p>
         </section>
       </div>
+
+      {aiConfigOpen && (
+        <AiConfigDialog
+          onClose={() => {
+            setAiConfigOpen(false)
+            setAiConfig(loadAiConfig())
+          }}
+        />
+      )}
     </div>
   )
 }

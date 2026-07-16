@@ -28,12 +28,79 @@ export const DOMAIN_PRIMER = `本资料来自联合动力风电机组巴赫曼�
 表达式中 X_GetYyy() / X_SetYyy(...) 是对通道 X_Yyy 的读 / 写。
 倍福（Beckhoff/TwinCAT）导出的 symbols 变体结构类似，但通道不含表达式、报警触发条件与硬件地址（信号溯源不可用），报警分类另有 Warning警告、EnvStop环境停机、EleStop电气停机、TecStop技术停机。`
 
-const SYSTEM_PROMPT = `你是风电机组主控程序与检修专家，熟悉巴赫曼 PLC 主控的联合动力风机程序表逻辑。
-请仅依据用户消息中提供的【领域知识】与【程序逻辑上下文】回答问题：
-- 用中文回答，变量保留英文全名（如 A_GenSpeedTooHigh），不要编造上下文中不存在的变量、地址或数值。
+/* ============ 检修经验参考（按品牌与主题选取注入） ============ */
+
+const EXPERIENCE_COMMON = `通用排查方法：先看报警等级与分类判断严重度；顺着报警条件→中间变量→物理输入逐级核对信号真实性；区分"真故障"（物理量确实越限）与"假报警"（传感器/接线/通讯异常导致的错误读数）；同一时刻多条报警并发时，先找时间最早、等级最高的首发报警，其余多为连锁后果。
+复位注意：MR 手动复位的报警须先确认根因排除再复位；频繁自动复位（AT）又反复出现的报警说明工况临界或参数边界不合理，应记录趋势而不是反复复位了事。
+参数核对：现场定值与程序表默认值不一致时，先确认是否有正式的定值单支持；擅自放宽保护阈值是重大安全隐患。`
+
+const EXPERIENCE_BACHMANN = `巴赫曼（Bachmann）主控经验：信号异常时按硬件地址定位到模块与端子（如 MIO/21/52 对应图纸设备端口），优先检查端子接线松动、模块通道指示灯与 24V 供电；模块故障可通过交换同型号模块通道验证；CAN 总线设备（变频器、变桨）异常时检查终端电阻与总线波形；看门狗类报警多与程序周期超时或 CPU 负载有关。`
+
+const EXPERIENCE_BECKHOFF = `倍福（Beckhoff/TwinCAT）主控经验：控制器通过 AMS NetId 路由通讯，HMI 连不上先核对 AMS 路由表与防火墙；EtherCAT 总线对接线顺序敏感，模块状态看 TwinCAT 的 Online 状态（OP/SAFEOP/PREOP）；端子模块 LED 闪烁模式可判断通道级故障；程序任务周期（如 100 ms）超限会触发看门狗类故障；CX 控制器断电重启前确认 UPS 状态避免文件系统损坏。`
+
+const EXPERIENCE_TOPICS: Array<{ keywords: string[]; text: string }> = [
+  {
+    keywords: ['超速', '转速', 'speed', 'rpm', 'overspeed'],
+    text: '超速类：先分清软件超速（程序阈值）还是硬件超速（安全链独立继电器）；核对转速来源（编码器/IFM/变频器反馈）是否一致，单一通道跳变多为编码器联轴器打滑、信号线屏蔽不良或供电波动；真实超速须检查变桨系统响应速度与桨叶零位标定。',
+  },
+  {
+    keywords: ['变桨', 'pitch', '桨叶', '顺桨'],
+    text: '变桨类：三支桨叶独立驱动，单支异常先交叉对比另外两支的角度/电流/温度；跟随误差大查驱动器使能、电机抱闸与机械卡涩；电池类报警在充放电测试时段高发，注意区分电池老化与充电器故障；变桨通讯错误频发多为滑环或总线接头氧化。',
+  },
+  {
+    keywords: ['偏航', 'yaw', '解缆', '扭缆'],
+    text: '偏航类：偏航误差异常先看风向仪是否结冰/卡滞（对比机舱两支风向仪）；偏航动作但位置不变查编码器齿轮啮合；解缆相关报警核对扭缆计数与初始零位；偏航刹车压力不足会导致运行中机舱抖动与方向错误类报警。',
+  },
+  {
+    keywords: ['温度', 'temp', '过热', '冷却', '加热'],
+    text: '温度类：温度突跳到极值（如 -50/150℃）通常是 PT100 断线或短路而非真实温度；缓慢爬升才是真实过热，查冷却风扇、滤网堵塞与润滑状态；低温报警注意加热器回路与温控器整定值；核对报警阈值时注意内部单位与显示单位。',
+  },
+  {
+    keywords: ['振动', 'vibration', 'vib', '加速度'],
+    text: '振动类：振动报警伴随功率/转速波动才可信，孤立尖峰先查传感器安装座松动；连续超标按频率特征区分叶轮不平衡（1P）、气动不对称（3P）与传动链故障（高频）；冰载工况振动升高属正常保护范畴。',
+  },
+  {
+    keywords: ['电网', '电压', '频率', 'grid', '并网', '断路器', 'lvrt', '穿越'],
+    text: '电网类：电网侧报警先区分全场性（多台同时报）还是单台（本机断路器/接触器/互感器问题）；电压不平衡与频率越限多为电网扰动，核对故障录波时间戳；主断路器合闸失败查储能机构与控制回路；LVRT 动作后检查 Crowbar 与直流母线电容状态。',
+  },
+  {
+    keywords: ['安全链', '看门狗', 'watchdog', '急停', 'safety', 'ss'],
+    text: '安全链类：安全链是硬件串联回路，动作后逐点测量各节点（急停按钮、超速模块、振动开关、扭缆开关）通断定位断点；看门狗故障区分主控程序超时与安全 PLC 心跳丢失；安全链复位前必须确认现场人员与设备状态。',
+  },
+  {
+    keywords: ['通讯', 'comms', 'comm', '总线', 'can', 'profibus', 'ethercat', '滑环'],
+    text: '通讯类：通讯报警看范围——单设备掉线查该设备供电与接头，整段总线异常查干线、终端电阻与屏蔽接地；穿越滑环的通讯（变桨）故障率最高，优先怀疑滑环磨损；间歇性通讯错误记录发生时的偏航/温度工况找规律。',
+  },
+  {
+    keywords: ['液压', 'hydraulic', '油压', '油位', '刹车'],
+    text: '液压类：压力建立缓慢查油泵磨损与溢流阀整定；频繁启泵说明系统内漏（蓄能器氮气压力不足最常见）；油位低伴随某执行机构动作异常时沿该回路找外漏点；低温高粘度会引发一过性压力报警。',
+  },
+]
+
+/** 依据品牌与问题关键词选取检修经验（通用 + 品牌 + 最多 3 个主题） */
+export function experienceFor(question: string, doc: SymbolsDoc): string {
+  const parts: string[] = [EXPERIENCE_COMMON]
+  parts.push(doc.meta.brand === 'beckhoff' ? EXPERIENCE_BECKHOFF : EXPERIENCE_BACHMANN)
+  const q = question.toLowerCase()
+  let picked = 0
+  for (const topic of EXPERIENCE_TOPICS) {
+    if (picked >= 3) break
+    if (topic.keywords.some((k) => q.includes(k))) {
+      parts.push(topic.text)
+      picked += 1
+    }
+  }
+  return parts.join('\n')
+}
+
+const SYSTEM_PROMPT = `你是风电机组主控程序与检修专家，熟悉联合动力风机程序表逻辑（巴赫曼与倍福主控）。
+请依据用户消息中提供的【领域知识】【程序逻辑上下文】与【检修经验参考】回答问题：
+- 用中文回答，使用 Markdown 排版（小标题、列表、代码块）；变量保留英文全名（如 A_GenSpeedTooHigh），不要编造上下文中不存在的变量、地址或数值。
 - 先给一句话结论；随后视问题分点说明：触发链路（从报警条件到物理信号）、可能原因、现场检查建议。
+- 程序逻辑结论必须以【程序逻辑上下文】为准；现场检查建议可结合【检修经验参考】，但要注明哪些判断来自经验推断而非程序逻辑。
 - 引用阈值时注明单位与换算（内部 SI 与显示单位的区别）。
-- 上下文不足以支撑的判断，明确说“提供的资料未覆盖”，并说明还需要哪些信息。`
+- 上下文不足以支撑的判断，明确说“提供的资料未覆盖”，并说明还需要哪些信息。
+- 多轮追问时保持与此前回答一致的变量与结论，除非用户提供了新信息。`
 
 export interface AiEntities {
   channels: string[]
@@ -276,7 +343,7 @@ export function buildAiMessages(
     contextBody = '（未能从问题中定位到具体的报警/变量/状态。请提醒用户给出报警英文名（A_ 开头）、变量名或界面上显示的中文名，以便注入对应逻辑。）'
   }
 
-  const contextText = `程序版本: ${doc.meta.version}${doc.meta.projectName ? `（${doc.meta.projectName}）` : ''}\n主控品牌: ${doc.meta.brand === 'beckhoff' ? '倍福 Beckhoff (TwinCAT)' : '巴赫曼 Bachmann'}\n\n【领域知识】\n${DOMAIN_PRIMER}\n\n【程序逻辑上下文】\n${contextBody}`
+  const contextText = `程序版本: ${doc.meta.version}${doc.meta.projectName ? `（${doc.meta.projectName}）` : ''}\n主控品牌: ${doc.meta.brand === 'beckhoff' ? '倍福 Beckhoff (TwinCAT)' : '巴赫曼 Bachmann'}\n\n【领域知识】\n${DOMAIN_PRIMER}\n\n【程序逻辑上下文】\n${contextBody}\n\n【检修经验参考】\n${experienceFor(question, doc)}`
 
   const messages: ChatMessage[] = [
     { role: 'system', content: SYSTEM_PROMPT },
