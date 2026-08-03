@@ -9,6 +9,8 @@ import { IconSearch } from '../components/icons'
 import { normalizeSearchText } from '../lib/translations'
 import { useDescriptionTranslations } from '../lib/useDescriptionTranslations'
 import { DescriptionTranslationStatus } from '../components/DescriptionTranslationStatus'
+import { useSettings } from '../lib/settings'
+import { ChannelDetail } from './ParamsPage'
 
 interface Props {
   doc: SymbolsDoc
@@ -22,6 +24,7 @@ interface Props {
  * 下方为该分类的报警表格，点击行在侧边栏展示详情与溯源链。
  */
 export function AlarmLogicPage({ doc, params }: Props) {
+  const settings = useSettings()
   const translations = useDescriptionTranslations()
   const groups = useMemo(() => {
     void translations.revision
@@ -70,6 +73,20 @@ export function AlarmLogicPage({ doc, params }: Props) {
           <span className="ph-en">Alarm Logic</span>
         </div>
         <div className="center-note">当前文件未解析到任何报警通道（A_xx）。</div>
+      </div>
+    )
+  }
+
+  if (category && selected && settings.alarmDetail === 'page') {
+    return (
+      <div className="page page-params alarm-detail-page">
+        <ChannelDetail
+          doc={doc}
+          name={selected.name}
+          channel={selected.channel}
+          onBack={() => replaceRoute('alarms', category)}
+          backLabel={`返回${ALARM_CATEGORY_ZH[category]?.zh ?? category}报警列表`}
+        />
       </div>
     )
   }
@@ -185,11 +202,13 @@ export function AlarmLogicPage({ doc, params }: Props) {
             </table>
           </div>
 
-          <AlarmSidebar
-            doc={doc}
-            alarm={selected}
-            onClose={() => replaceRoute('alarms', category)}
-          />
+          {settings.alarmDetail === 'sidebar' && (
+            <AlarmSidebar
+              doc={doc}
+              alarm={selected}
+              onClose={() => replaceRoute('alarms', category)}
+            />
+          )}
         </div>
       )}
     </div>

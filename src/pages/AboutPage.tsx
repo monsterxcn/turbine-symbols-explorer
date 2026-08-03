@@ -151,7 +151,7 @@ export function AboutPage({ doc }: Props) {
             value={settings.alarmDetail}
             options={[
               { value: 'sidebar', label: '侧边栏' },
-              { value: 'page', label: '单页', planned: true },
+              { value: 'page', label: '独立页' },
             ]}
             onChange={(value) => updateSettings({ alarmDetail: value })}
           />

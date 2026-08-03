@@ -577,7 +577,21 @@ function ParamsBrowser({ doc, group, translationRevision }: { doc: SymbolsDoc; g
   )
 }
 
-function ChannelDetail({ doc, name, channel, translationRevision }: { doc: SymbolsDoc; name: string; channel: Channel; translationRevision: number }) {
+export function ChannelDetail({
+  doc,
+  name,
+  channel,
+  translationRevision = 0,
+  onBack,
+  backLabel,
+}: {
+  doc: SymbolsDoc
+  name: string
+  channel: Channel
+  translationRevision?: number
+  onBack?: () => void
+  backLabel?: string
+}) {
   const group = channelGroup(name)
   const meta = CHANNEL_GROUPS.find((item) => item.key === group)!
   const description = channelDescription(channel)
@@ -591,7 +605,11 @@ function ChannelDetail({ doc, name, channel, translationRevision }: { doc: Symbo
   return (
     <div className="param-detail-wrap">
       <div className="param-detail-head">
-        <button className="param-back" onClick={() => goto('params', channelGroupPrefix(group))} aria-label={`返回${meta.zh}列表`}>
+        <button
+          className="param-back"
+          onClick={onBack || (() => goto('params', channelGroupPrefix(group)))}
+          aria-label={backLabel || `返回${meta.zh}列表`}
+        >
           ←
         </button>
         <span className={`tt-kind k-${group === 'input' || group === 'output' ? 'raw' : group === 'calcInput' || group === 'calcOutput' ? 'calc' : group}`}>

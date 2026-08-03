@@ -2562,6 +2562,11 @@ main.app-main {
   padding: 18px 20px 36px;
 }
 
+.alarm-detail-page .param-detail-wrap {
+  width: min(100%, var(--content-max-width));
+  margin: 0 auto;
+}
+
 .param-detail-head {
   display: flex;
   align-items: center;
