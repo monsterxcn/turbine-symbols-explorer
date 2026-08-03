@@ -14,6 +14,7 @@ import { buildTrace, KIND_LABEL, type TraceNode } from './trace'
 import { channelDescription, channelZh } from './channels'
 import { engineeringValueText } from './units'
 import { ALARM_CATEGORY_ZH, ALARM_RESET_ZH, RESPONSE_ZH, descZh, machineZh, stateZh } from './zh'
+import { normalizeSearchText } from './translations'
 
 /** 领域知识摘要（随每次提问注入，让通用模型立即具备风机主控背景） */
 export const DOMAIN_PRIMER = `本资料来自联合动力风电机组巴赫曼（Bachmann）主控的程序表 symbols.xml，程序由“通道 Channel”与“状态机 States”构成。
@@ -127,10 +128,10 @@ export function detectEntities(question: string, doc: SymbolsDoc, index: SearchE
   }
 
   // 2) 索引匹配：问题里包含条目的英文名或中文名
-  const lowerQuestion = question.toLowerCase()
+  const lowerQuestion = normalizeSearchText(question)
   for (const entry of index) {
-    const titleHit = entry.title.length >= 4 && lowerQuestion.includes(entry.title.toLowerCase())
-    const zhHit = entry.zh.length >= 3 && question.includes(entry.zh)
+    const titleHit = entry.title.length >= 4 && lowerQuestion.includes(normalizeSearchText(entry.title))
+    const zhHit = entry.zh.length >= 3 && lowerQuestion.includes(normalizeSearchText(entry.zh))
     if (!titleHit && !zhHit) continue
     if (entry.section === 'state') {
       const key = `${entry.route[1]}/${entry.route[2]}`

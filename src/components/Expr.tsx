@@ -5,6 +5,7 @@ import { goto } from '../lib/router'
 import { stateZh } from '../lib/zh'
 import { gotoChannel } from '../lib/channelNavigation'
 import { EngineeringValue } from './EngineeringValue'
+import { channelZh } from '../lib/channels'
 
 const stateConstCache = new WeakMap<SymbolsDoc, Map<string, { machine: string; state: string }>>()
 
@@ -58,7 +59,7 @@ export function Expr({ code, doc, showParamValues = true }: Props) {
       if (chName) {
         const kind = channelKind(chName)
         const ch = doc.channelIndex.get(chName)!
-        const zh = ch.DisplayNamezh_CN || ch.Descriptionzh_CN || ''
+        const zh = channelZh(ch)
         out.push(
           <button
             key={key++}

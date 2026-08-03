@@ -64,11 +64,9 @@ npm run preview  # 预览生产构建
 4. 侧边栏顺序：描述（双语）→ 触发条件 → 信号溯源 → 生效范围（状态过滤器 chip）→ 其他属性；
    全部表达式经内置格式化器统一运算符空格、一行一条语句、长条件按顶层逻辑符折行
    （`src/lib/format.ts`，未引入 prettier 以控制体积）。
-5. 报警中文名来源优先级：`src/lib/alarmZhOverride.ts` 人工对照表 > 文件内建
-   DisplayNamezh_CN/Descriptionzh_CN > 词典合成（覆盖不全则只显示英文，整体覆盖率约 95%）。
-   人工对照表由 `python3 scripts/gen-alarm-zh.py` 从
-   `docs/2MW风电机组部分故障中英对照列表.xlsx`（299 条人工翻译）生成——
-   更新 xlsx 后重跑脚本即可，不要手工编辑生成文件。
+5. 变量名翻译优先使用 `docs/SCADA.UNIT.xlsx` 的纠正结果；121 表中人工纠正的报警译名原样保留，
+   其余变量按相同专业术语规则纠正。原 SCADA 译名保留为搜索别名，未命中 SCADA 的名称再回退到
+   `src/lib/alarmZhOverride.ts`、文件内建中文和 CamelCase 词典合成。
 6. 术语统一：Controller 显示为“控制器”，Pcs/PCS/Converter 及 XML 内建中文统一显示为“变频器”。
    报警等级和复位方式在表格、侧边栏共用同一套无边框徽标样式与可配置颜色；RW/RI/RN 使用
    高对比背景，手动复位为中性灰，自动复位为浅绿色。
@@ -120,6 +118,15 @@ npm run preview  # 预览生产构建
    变量徽标。连线中间使用紧凑表达式标记，悬停或聚焦后展开与报警侧栏相同的可交互代码块；关系图
    可在 40%～180% 间缩放并恢复 100%，代码浮层保持正常字号。普通横纵滚动保持不变，图中只保留
    最终确实能到达报警的分支，宽图仅在关系区域内部滚动。
+
+## 翻译数据
+
+- `outputs/scada-translations/SCADA.UNIT.corrected.xlsx` 是保留原始 115/121 工作表格式的纠正点表，
+  生成后的 `src/data/scadaTranslations.ts` 包含显示译名和原 SCADA 搜索别名。
+- `src/data/descriptionTranslations.ts` 缓存所有内置 XML 中的 Description、Display Name 和
+  Display Location 英文文本；现有人工译文优先于该缓存，新上传文件未命中时才回退到词典合成。
+- `npm run verify:translations` 检查半泄/半刹、软起/软启、桨叶编号、机侧/转子侧、网侧词序以及
+  原译名搜索兼容。工作簿生成脚本依赖 Codex 电子表格运行时提供的 `@oai/artifact-tool`。
 
 ## 项目记忆与更新记录
 

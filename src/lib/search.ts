@@ -3,6 +3,7 @@ import { collectAlarms } from './alarms'
 import { channelRouteSegments, channelZh } from './channels'
 import { channelKind, KIND_LABEL, type ChannelKind } from './trace'
 import { categoryZh, descZh, machineZh, stateZh, ALARM_CATEGORY_ZH } from './zh'
+import { channelAliasText, normalizeSearchText } from './translations'
 
 /** 搜索结果分区 */
 export type SearchSection = 'state' | 'alarm' | 'channel'
@@ -48,8 +49,8 @@ export interface SearchHit {
 
 const buildHaystack = (entry: Omit<SearchEntry, 'haystack'>): string =>
   [entry.title, entry.zh, entry.context ?? '', ...entry.fields.map((f) => f.text)]
+    .flatMap((value) => [value.toLowerCase(), normalizeSearchText(value)])
     .join('\n')
-    .toLowerCase()
 
 const push = (list: SearchEntry[], entry: Omit<SearchEntry, 'haystack'>) => {
   list.push({ ...entry, haystack: buildHaystack(entry) })
@@ -100,6 +101,7 @@ export function buildSearchIndex(doc: SymbolsDoc): SearchEntry[] {
       if (alarm.scadaCode) fields.push({ label: 'SCADA 码', text: alarm.scadaCode })
       if (alarm.descriptionEn) fields.push({ label: '描述', text: alarm.descriptionEn })
       if (alarm.descriptionZh) fields.push({ label: '描述', text: alarm.descriptionZh })
+      if (alarm.aliases.length) fields.push({ label: 'SCADA 原译', text: alarm.aliases.join('；') })
       if (alarm.condition) fields.push({ label: '报警条件', text: alarm.condition, code: true })
       if (alarm.level) fields.push({ label: '等级', text: alarm.level })
       push(entries, {
@@ -124,9 +126,22 @@ export function buildSearchIndex(doc: SymbolsDoc): SearchEntry[] {
     const fields: SearchField[] = []
     if (ch.DisplayNameen_GB && ch.DisplayNameen_GB !== name) {
       fields.push({ label: '显示名', text: ch.DisplayNameen_GB })
+      const displayZh = descZh(ch.DisplayNameen_GB)
+      if (displayZh) fields.push({ label: '显示名', text: displayZh })
     }
-    if (ch.Descriptionen_GB) fields.push({ label: '描述', text: ch.Descriptionen_GB })
+    if (ch.Descriptionen_GB) {
+      fields.push({ label: '描述', text: ch.Descriptionen_GB })
+      const descriptionZh = descZh(ch.Descriptionen_GB)
+      if (descriptionZh) fields.push({ label: '描述', text: descriptionZh })
+    }
     if (ch.Descriptionzh_CN) fields.push({ label: '描述', text: ch.Descriptionzh_CN })
+    if (ch.DisplayLocationen_GB) {
+      fields.push({ label: '显示位置', text: ch.DisplayLocationen_GB })
+      const locationZh = descZh(ch.DisplayLocationen_GB)
+      if (locationZh) fields.push({ label: '显示位置', text: locationZh })
+    }
+    const aliases = channelAliasText(ch)
+    if (aliases) fields.push({ label: 'SCADA 原译', text: aliases })
     if (ch.Expression) fields.push({ label: '变量表达式', text: ch.Expression, code: true })
     if (ch.CalibrationExpression) fields.push({ label: '换算表达式', text: ch.CalibrationExpression, code: true })
     if (ch.OCalibrationExpression) fields.push({ label: '输出表达式', text: ch.OCalibrationExpression, code: true })
@@ -150,7 +165,7 @@ export function buildSearchIndex(doc: SymbolsDoc): SearchEntry[] {
 
 /** 查询拆分为空白分隔的关键词（全部小写；全部命中才算匹配） */
 export function queryTokens(query: string): string[] {
-  return query.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  return normalizeSearchText(query).split(/\s+/).filter(Boolean)
 }
 
 /**
@@ -158,8 +173,8 @@ export function queryTokens(query: string): string[] {
  * 标题精确命中 < 标题前缀 < 标题包含 < 中文名包含 < 其他字段命中。
  */
 function scoreEntry(entry: SearchEntry, tokens: string[]): number {
-  const title = entry.title.toLowerCase()
-  const zh = entry.zh.toLowerCase()
+  const title = normalizeSearchText(entry.title)
+  const zh = normalizeSearchText(entry.zh)
   let worst = 0
   for (const token of tokens) {
     let s: number
@@ -184,7 +199,7 @@ export function searchEntries(index: SearchEntry[], query: string): SearchHit[] 
     // 命中提示：标题/中文之外的第一个命中字段
     const field =
       score >= 4
-        ? entry.fields.find((f) => tokens.some((t) => f.text.toLowerCase().includes(t))) ?? null
+        ? entry.fields.find((f) => tokens.some((t) => normalizeSearchText(f.text).includes(t))) ?? null
         : null
     hits.push({ entry, field, score })
   }

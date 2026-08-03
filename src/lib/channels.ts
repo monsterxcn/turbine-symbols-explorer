@@ -1,6 +1,7 @@
 import type { Channel, SymbolsDoc } from '../types'
 import { composeZh, descZh } from './zh'
 import { engineeringValueText } from './units'
+import { scadaChannelZh } from './translations'
 
 export type ChannelGroup =
   | 'param'
@@ -84,6 +85,7 @@ export function channelsInGroup(doc: SymbolsDoc, group: ChannelGroup): Channel[]
 export function channelZh(channel: Channel): string {
   const name = channel.Name ?? ''
   return (
+    scadaChannelZh(channel) ||
     channel.DisplayNamezh_CN ||
     channel.Descriptionzh_CN ||
     composeZh(name.replace(/^[A-Z]{1,3}_/, ''))
@@ -92,8 +94,18 @@ export function channelZh(channel: Channel): string {
 
 export function channelDescription(channel: Channel): { zh: string; en: string } {
   const en = channel.Descriptionen_GB || channel.DisplayNameen_GB || ''
-  const zh = channel.Descriptionzh_CN || channel.DisplayNamezh_CN || descZh(en) || channelZh(channel)
+  const zh = descZh(en) || channel.Descriptionzh_CN || channel.DisplayNamezh_CN || channelZh(channel)
   return { zh, en }
+}
+
+export function channelDisplayNameZh(channel: Channel): string {
+  const en = channel.DisplayNameen_GB || channel.Descriptionen_GB || ''
+  return scadaChannelZh(channel) || descZh(en) || channel.Descriptionzh_CN || channel.DisplayNamezh_CN || channelZh(channel)
+}
+
+export function channelDisplayLocationZh(channel: Channel): string {
+  const en = channel.DisplayLocationen_GB || channel.DisplayLocation || ''
+  return descZh(en)
 }
 
 export function channelSummary(channel: Channel, group: ChannelGroup): string {

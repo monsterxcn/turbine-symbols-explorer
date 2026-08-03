@@ -3,6 +3,8 @@ import type { Channel, SymbolsDoc, SymbolTable } from '../types'
 import {
   CHANNEL_GROUPS,
   channelDescription,
+  channelDisplayLocationZh,
+  channelDisplayNameZh,
   channelGroup,
   channelGroupPrefix,
   channelPrefixGroup,
@@ -29,6 +31,7 @@ import { baseEngineeringUnit, displayEngineeringUnit, engineeringValueInfo } fro
 import { describeExpressionEffect } from '../lib/expressionMeaning'
 import { hardwareAddressInfo } from '../lib/hardwareAddress'
 import { ParamEmpty } from '../components/ParamEmpty'
+import { channelAliasText, normalizeSearchText } from '../lib/translations'
 
 interface Props {
   doc: SymbolsDoc
@@ -427,7 +430,11 @@ function detailRows(channel: Channel, doc: SymbolsDoc): DetailRow[] {
   if (channel.AutoASCADAType) push('AutoASCADAType', '自动报警 SCADA 类型', channel.AutoASCADAType, '自动生成报警发布到 SCADA 时采用的类型', 'Auto Alarm SCADA')
   if (channel.AutoPSCADAType) push('AutoPSCADAType', '自动参数 SCADA 类型', channel.AutoPSCADAType, '自动生成参数发布到 SCADA 时采用的类型', 'Auto Parameter SCADA')
   if (channel.HMIGroup) push('HMIGroup', 'HMI 分组', channel.HMIGroup, '变量在本地人机界面中的功能分组', 'HMI Group')
-  if (channel.DisplayLocationen_GB || channel.DisplayLocation) push('DisplayLocation', '显示位置', channel.DisplayLocationen_GB || channel.DisplayLocation, '变量在 HMI 或参数界面中的菜单位置', 'Display Location')
+  if (channel.DisplayLocationen_GB || channel.DisplayLocation) {
+    const location = channel.DisplayLocationen_GB || channel.DisplayLocation || ''
+    const locationZh = channelDisplayLocationZh(channel)
+    push('DisplayLocation', '显示位置', locationZh ? `${locationZh} / ${location}` : location, '变量在 HMI 或参数界面中的菜单位置', 'Display Location')
+  }
   if (channel.DisplayViewLevel) push('DisplayViewLevel', '查看权限', channel.DisplayViewLevel, '查看该参数所需的权限等级', 'View Level')
   if (channel.DisplayChangeLevel) push('DisplayChangeLevel', '修改权限', channel.DisplayChangeLevel, '修改该参数所需的权限等级', 'Change Level')
   if (channel.LoggingConfig) push('LoggingConfig', '记录配置', channel.LoggingConfig, '控制器或数据记录系统对该变量的采集配置', 'Logging')
@@ -455,17 +462,20 @@ function ParamsBrowser({ doc, group }: { doc: SymbolsDoc; group: ChannelGroup })
   const meta = CHANNEL_GROUPS.find((item) => item.key === group)!
   const columns = useMemo(() => visibleColumns(group, doc, channels), [group, doc, channels])
   const visible = useMemo(() => {
-    const query = filter.trim().toLowerCase()
+    const query = normalizeSearchText(filter)
     if (!query) return channels
     return channels.filter((channel) => {
       const zh = channelZh(channel)
-      return (
-        (channel.Name || '').toLowerCase().includes(query) ||
-        (channel.DisplayNameen_GB || '').toLowerCase().includes(query) ||
-        (channel.Descriptionen_GB || '').toLowerCase().includes(query) ||
-        zh.includes(filter.trim()) ||
-        (channel.DataType || '').toLowerCase() === query
-      )
+      return normalizeSearchText([
+        channel.Name || '',
+        channel.DisplayNameen_GB || '',
+        channel.Descriptionen_GB || '',
+        zh,
+        channelDisplayNameZh(channel),
+        channelDisplayLocationZh(channel),
+        channelAliasText(channel),
+        channel.DataType || '',
+      ].join(' ')).includes(query)
     })
   }, [channels, filter])
 
@@ -547,7 +557,9 @@ function ParamsBrowser({ doc, group }: { doc: SymbolsDoc; group: ChannelGroup })
                   onClick={() => openChannel(name)}
                 >
                   <td>
-                    <div className="pt-display">{channel.DisplayNameen_GB || channel.Descriptionen_GB || <ParamEmpty />}</div>
+                    <div className="pt-display" title={channel.DisplayNameen_GB || channel.Descriptionen_GB || undefined}>
+                      {channelDisplayNameZh(channel) || <ParamEmpty />}
+                    </div>
                     <div className="pt-name">{name}</div>
                   </td>
                   {columns.map((column) => <td key={column.key} className={`param-col-${column.key}`}>{column.render(channel)}</td>)}

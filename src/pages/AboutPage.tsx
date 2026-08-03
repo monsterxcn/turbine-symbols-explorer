@@ -265,10 +265,10 @@ export function AboutPage({ doc }: Props) {
           </DocNote>
           <DocNote title="中文名从哪里来" en="Chinese Names">
             <p>
-              优先使用文件内建 DisplayNamezh_CN / Descriptionzh_CN；报警另有 299 条人工对照表
-              （来自故障中英对照 xlsx）；未覆盖时按 CamelCase 分词查词典贪心合成，
-              任何词段无法覆盖则放弃合成只显示英文——宁缺毋滥，避免误导。
-              术语在解析层统一：Controller=控制器，Pcs/Converter/变流器=变频器。
+              变量名优先使用经人工规则校正的 SCADA.UNIT 点表；原 SCADA 译名作为搜索别名保留。
+              Description、Display Name 和 Display Location 优先使用内置预翻译缓存，
+              再回退到文件内建中文；新上传文件未命中时按 CamelCase 分词查词典合成。
+              术语统一：Controller=控制器，Pcs/Converter/变流器=变频器。
             </p>
           </DocNote>
         </section>

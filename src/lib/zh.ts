@@ -6,6 +6,8 @@
  * 合成结果供辅助理解，界面同时保留英文原名。
  */
 
+import { DESCRIPTION_ZH } from '../data/descriptionTranslations'
+
 export const MACHINE_ZH: Record<string, string> = {
   Controller: '控制器',
   Pcs: '变频器',
@@ -748,7 +750,8 @@ const DESC_ZH: Record<string, string> = {
 /** 英文描述 → 中文（无翻译时返回空串） */
 export function descZh(desc: string | undefined): string {
   if (!desc) return ''
-  return DESC_ZH[desc.replace(/\s+/g, ' ').trim()] ?? ''
+  const key = desc.replace(/\s+/g, ' ').trim()
+  return DESC_ZH[key] ?? DESCRIPTION_ZH[key] ?? ''
 }
 
 /** 报警分类（AlarmCategory）中文与说明（措辞依据培训 PPT） */

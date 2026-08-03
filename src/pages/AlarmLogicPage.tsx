@@ -6,6 +6,7 @@ import { goto, replaceRoute } from '../lib/router'
 import { DockingMenu } from '../components/DockingMenu'
 import { AlarmSidebar } from '../components/AlarmSidebar'
 import { IconSearch } from '../components/icons'
+import { normalizeSearchText } from '../lib/translations'
 
 interface Props {
   doc: SymbolsDoc
@@ -41,15 +42,17 @@ export function AlarmLogicPage({ doc, params }: Props) {
 
   const visibleAlarms = useMemo(() => {
     if (!group) return []
-    const q = filter.trim().toLowerCase()
+    const q = normalizeSearchText(filter)
     if (!q) return group.alarms
     return group.alarms.filter(
-      (alarm) =>
-        alarm.name.toLowerCase().includes(q) ||
-        alarm.displayNameEn.toLowerCase().includes(q) ||
-        alarm.zh.includes(filter.trim()) ||
-        (alarm.scadaCode ?? '').includes(q) ||
-        alarm.level.toLowerCase() === q,
+      (alarm) => normalizeSearchText([
+        alarm.name,
+        alarm.displayNameEn,
+        alarm.zh,
+        alarm.aliases.join(' '),
+        alarm.scadaCode ?? '',
+        alarm.level,
+      ].join(' ')).includes(q),
     )
   }, [group, filter])
 

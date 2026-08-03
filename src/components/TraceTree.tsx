@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { SymbolsDoc } from '../types'
 import { KIND_LABEL, type TraceNode } from '../lib/trace'
-import { composeZh } from '../lib/zh'
+import { channelZh } from '../lib/channels'
 import { formatCode } from '../lib/format'
 import { gotoChannel } from '../lib/channelNavigation'
 import { Expr } from './Expr'
@@ -10,15 +10,6 @@ import { IconChevronDown } from './icons'
 import { engineeringValueInfo, engineeringValueText } from '../lib/units'
 import { FilterSummary } from './FilterSummary'
 import { HardwareAddressSwap } from './HardwareAddress'
-
-/** 通道名去前缀后的中文合成名 */
-function channelZh(name: string, doc: SymbolsDoc): string {
-  const ch = doc.channelIndex.get(name)
-  if (ch?.DisplayNamezh_CN) return ch.DisplayNamezh_CN
-  if (ch?.Descriptionzh_CN) return ch.Descriptionzh_CN
-  const bare = name.replace(/^[A-Z]{1,3}_/, '')
-  return composeZh(bare)
-}
 
 function NodeMeta({ node, doc }: { node: TraceNode; doc: SymbolsDoc }) {
   const ch = node.channel
@@ -53,7 +44,7 @@ function NodeMeta({ node, doc }: { node: TraceNode; doc: SymbolsDoc }) {
 function TraceNodeView({ node, doc, depth }: { node: TraceNode; doc: SymbolsDoc; depth: number }) {
   const [open, setOpen] = useState(depth < 2)
   const hasBody = Boolean(node.expression) || node.children.length > 0
-  const zh = channelZh(node.name, doc)
+  const zh = node.channel ? channelZh(node.channel) : ''
   const kind = KIND_LABEL[node.kind]
 
   return (

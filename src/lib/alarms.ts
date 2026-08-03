@@ -1,6 +1,7 @@
 import type { Channel, SymbolsDoc } from '../types'
 import { composeZh, descZh } from './zh'
 import { ALARM_ZH_OVERRIDE } from './alarmZhOverride'
+import { scadaChannelAliases, scadaChannelZh } from './translations'
 
 const normalizeZh = (value: string): string => value.replaceAll('变流器', '变频器')
 
@@ -9,7 +10,7 @@ export interface AlarmInfo {
   displayNameEn: string
   /** 倍福显示名前缀的 SCADA 故障码（如 7050003） */
   scadaCode?: string
-  /** 中文名（人工对照表 > 文件内建 zh_CN > 词典合成；可能为空） */
+  /** 中文名（SCADA 纠正表 > 旧人工对照 > 文件内建 zh_CN > 词典合成；可能为空） */
   zh: string
   descriptionEn: string
   descriptionZh: string
@@ -26,6 +27,8 @@ export interface AlarmInfo {
   hmiGroup?: string
   sourceRow?: string
   sourceSheet?: string
+  /** SCADA 原始译名等搜索别名；显示仍使用纠正后的 zh。 */
+  aliases: readonly string[]
   channel: Channel
 }
 
@@ -37,7 +40,8 @@ export const isAlarmChannel = (ch: Channel): boolean =>
 export function alarmZh(ch: Channel): string {
   const name = ch.Name ?? ''
   return normalizeZh(
-    ALARM_ZH_OVERRIDE[name] ??
+    scadaChannelZh(ch) ||
+      ALARM_ZH_OVERRIDE[name] ||
       (ch.DisplayNamezh_CN || ch.Descriptionzh_CN || composeZh(name.slice(2))),
   )
 }
@@ -52,15 +56,15 @@ export function splitScadaCode(value: string): { code?: string; text: string } {
 }
 
 /**
- * 报警描述中文：文件内建 zh_CN > 人工翻译字典 >
+ * 报警描述中文：预翻译缓存 > 文件内建 zh_CN >
  * 描述与名称/显示名一致时复用报警中文名（数据中 94% 的描述属于此类）。
  */
 function alarmDescZh(ch: Channel, zhName: string): string {
-  if (ch.Descriptionzh_CN) return normalizeZh(ch.Descriptionzh_CN)
   const desc = (ch.Descriptionen_GB ?? '').trim()
   if (!desc) return ''
   const dict = descZh(desc)
   if (dict) return normalizeZh(dict)
+  if (ch.Descriptionzh_CN) return normalizeZh(ch.Descriptionzh_CN)
   const n = normText(desc)
   if (n === normText((ch.Name ?? '').replace(/^A_/, '')) || n === normText(ch.DisplayNameen_GB ?? ''))
     return zhName
@@ -90,6 +94,7 @@ export function toAlarmInfo(ch: Channel): AlarmInfo {
     hmiGroup: ch.HMIGroup || undefined,
     sourceRow: ch.SourceRow || undefined,
     sourceSheet: ch.SourceSheet || undefined,
+    aliases: scadaChannelAliases(ch),
     channel: ch,
   }
 }
