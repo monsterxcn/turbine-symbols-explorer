@@ -86,6 +86,7 @@ export function AlarmLogicPage({ doc, params }: Props) {
           channel={selected.channel}
           onBack={() => replaceRoute('alarms', category)}
           backLabel={`返回${ALARM_CATEGORY_ZH[category]?.zh ?? category}报警列表`}
+          traceLayout={settings.traceLayout}
         />
       </div>
     )

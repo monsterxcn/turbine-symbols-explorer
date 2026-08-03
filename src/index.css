@@ -2777,6 +2777,19 @@ main.app-main {
   padding: 10px 6px 8px;
 }
 
+.state-sidebar .trace-graph-shell {
+  min-width: 0;
+}
+
+.state-sidebar .trace-graph-shell .impact-tree-wrap {
+  max-height: 440px;
+  margin-inline: -8px;
+}
+
+.state-sidebar .trace-graph-shell .impact-tree-toolbar {
+  top: 0;
+}
+
 .impact-tree-stage {
   position: relative;
   min-width: 100%;

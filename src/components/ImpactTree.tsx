@@ -135,7 +135,15 @@ interface ExpressionPopoverPosition {
   below: boolean
 }
 
-function ExpressionMarker({ edge, doc }: { edge: LayoutEdge; doc: SymbolsDoc }) {
+function ExpressionMarker({
+  edge,
+  doc,
+  mode,
+}: {
+  edge: LayoutEdge
+  doc: SymbolsDoc
+  mode: 'impact' | 'trace'
+}) {
   const sx = edge.source.x + NODE_WIDTH / 2
   const tx = edge.target.x - NODE_WIDTH / 2
   const y = (edge.source.y + edge.target.y) / 2
@@ -143,7 +151,7 @@ function ExpressionMarker({ edge, doc }: { edge: LayoutEdge; doc: SymbolsDoc }) 
   const closeTimerRef = useRef<number | null>(null)
   const [open, setOpen] = useState(false)
   const [position, setPosition] = useState<ExpressionPopoverPosition | null>(null)
-  const filterChannel = edge.target.node.channel
+  const filterChannel = mode === 'trace' ? edge.source.node.channel : edge.target.node.channel
 
   const cancelClose = () => {
     if (closeTimerRef.current !== null) {
@@ -317,7 +325,15 @@ function CompanionBadge({
   )
 }
 
-export function ImpactTree({ root, doc }: { root: ImpactNode; doc: SymbolsDoc }) {
+export function ImpactTree({
+  root,
+  doc,
+  mode = 'impact',
+}: {
+  root: ImpactNode
+  doc: SymbolsDoc
+  mode?: 'impact' | 'trace'
+}) {
   const layout = useMemo(() => layoutImpactTree(root), [root])
   const viewportRef = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(1)
@@ -351,17 +367,18 @@ export function ImpactTree({ root, doc }: { root: ImpactNode; doc: SymbolsDoc })
 
   const scaledWidth = layout.width * scale
   const scaledHeight = layout.height * scale
+  const graphName = mode === 'trace' ? '信号溯源' : '报警影响路径'
   if (root.children.length === 0) return null
 
   return (
-    <div className="impact-tree-shell">
-      <div className="impact-tree-toolbar" aria-label="报警影响路径缩放">
+    <div className={`impact-tree-shell ${mode === 'trace' ? 'trace-graph-shell' : ''}`}>
+      <div className="impact-tree-toolbar" aria-label={`${graphName}缩放`}>
         <button
           type="button"
           onClick={() => updateScale(scale - SCALE_STEP)}
           disabled={scale <= MIN_SCALE}
           title="缩小"
-          aria-label="缩小报警影响路径"
+          aria-label={`缩小${graphName}`}
         >
           <IconZoomOut />
         </button>
@@ -380,7 +397,7 @@ export function ImpactTree({ root, doc }: { root: ImpactNode; doc: SymbolsDoc })
           onClick={() => updateScale(scale + SCALE_STEP)}
           disabled={scale >= MAX_SCALE}
           title="放大"
-          aria-label="放大报警影响路径"
+          aria-label={`放大${graphName}`}
         >
           <IconZoomIn />
         </button>
@@ -428,7 +445,7 @@ export function ImpactTree({ root, doc }: { root: ImpactNode; doc: SymbolsDoc })
 
             {layout.edges.map((edge) => {
               if (!edge.expression) return null
-              return <ExpressionMarker key={`label-${edge.source.id}-${edge.target.id}`} edge={edge} doc={doc} />
+              return <ExpressionMarker key={`label-${edge.source.id}-${edge.target.id}`} edge={edge} doc={doc} mode={mode} />
             })}
 
             {layout.nodes.map((item) => <ImpactNodeBadge key={item.id} item={item} doc={doc} />)}

@@ -13,7 +13,7 @@ export interface AppSettings {
   stateGraph: StateGraphMode
   /** 报警逻辑详情布局 */
   alarmDetail: AlarmDetailLayout
-  /** 报警逻辑溯源布局（图形树规划中） */
+  /** 报警逻辑溯源布局 */
   traceLayout: TraceLayout
 }
 

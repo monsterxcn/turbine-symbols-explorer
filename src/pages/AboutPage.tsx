@@ -161,7 +161,7 @@ export function AboutPage({ doc }: Props) {
             value={settings.traceLayout}
             options={[
               { value: 'collapse', label: '折叠式' },
-              { value: 'tree', label: '树状图', planned: true },
+              { value: 'tree', label: '树状图' },
             ]}
             onChange={(value) => updateSettings({ traceLayout: value })}
           />

@@ -6,9 +6,10 @@ import { formatCode } from '../lib/format'
 import { ALARM_RESET_ZH, composeZh, responseZh } from '../lib/zh'
 import { IconClose } from './icons'
 import { Expr } from './Expr'
-import { TraceTree } from './TraceTree'
 import { TruncScroll } from './TruncScroll'
 import { AlarmCategoryBadge } from './AlarmCategoryBadge'
+import { SignalTrace } from './SignalTrace'
+import { useSettings } from '../lib/settings'
 
 const RESET_CONDITION_ZH: Record<string, string> = {
   N: '控制器重启不重置',
@@ -24,6 +25,7 @@ interface Props {
 
 /** 报警详情侧边栏（含逐级溯源链） */
 export function AlarmSidebar({ doc, alarm, onClose }: Props) {
+  const settings = useSettings()
   const trace = useMemo(
     () => (alarm ? buildTrace(doc, alarm.name) : null),
     [doc, alarm],
@@ -98,7 +100,7 @@ export function AlarmSidebar({ doc, alarm, onClose }: Props) {
                 <h3>
                   信号溯源 <span className="en">Signal Trace</span>
                 </h3>
-                <TraceTree root={trace} doc={doc} />
+                <SignalTrace root={trace} doc={doc} layout={settings.traceLayout} />
               </section>
             )}
 

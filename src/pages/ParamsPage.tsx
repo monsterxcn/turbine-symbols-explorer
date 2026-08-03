@@ -19,7 +19,6 @@ import { formatCode } from '../lib/format'
 import { goto } from '../lib/router'
 import { DockingMenu } from '../components/DockingMenu'
 import { Expr } from '../components/Expr'
-import { TraceTree } from '../components/TraceTree'
 import { ImpactTree } from '../components/ImpactTree'
 import { IconSearch } from '../components/icons'
 import { EngineeringSwap, EngineeringValue } from '../components/EngineeringValue'
@@ -33,6 +32,8 @@ import { ParamEmpty } from '../components/ParamEmpty'
 import { channelAliasText, normalizeSearchText } from '../lib/translations'
 import { useDescriptionTranslations } from '../lib/useDescriptionTranslations'
 import { DescriptionTranslationStatus } from '../components/DescriptionTranslationStatus'
+import { SignalTrace } from '../components/SignalTrace'
+import type { TraceLayout } from '../lib/settings'
 
 interface Props {
   doc: SymbolsDoc
@@ -584,6 +585,7 @@ export function ChannelDetail({
   translationRevision = 0,
   onBack,
   backLabel,
+  traceLayout = 'collapse',
 }: {
   doc: SymbolsDoc
   name: string
@@ -591,6 +593,7 @@ export function ChannelDetail({
   translationRevision?: number
   onBack?: () => void
   backLabel?: string
+  traceLayout?: TraceLayout
 }) {
   const group = channelGroup(name)
   const meta = CHANNEL_GROUPS.find((item) => item.key === group)!
@@ -647,7 +650,7 @@ export function ChannelDetail({
       {alarmTrace && (
         <section className="param-relation-section">
           <h3>信号溯源 <span>Signal Trace</span></h3>
-          <TraceTree root={alarmTrace} doc={doc} />
+          <SignalTrace root={alarmTrace} doc={doc} layout={traceLayout} />
         </section>
       )}
       {impact && impact.children.length > 0 && (
