@@ -265,10 +265,21 @@ export function AboutPage({ doc }: Props) {
           </DocNote>
           <DocNote title="中文名从哪里来" en="Chinese Names">
             <p>
-              变量名优先使用经人工规则校正的 SCADA.UNIT 点表；原 SCADA 译名作为搜索别名保留。
-              Description、Display Name 和 Display Location 优先使用内置预翻译缓存，
-              再回退到文件内建中文；新上传文件未命中时按 CamelCase 分词查词典合成。
-              术语统一：Controller=控制器，Pcs/Converter/变流器=变频器。
+              变量名优先直接匹配经纠正的 SCADA.UNIT 点表：先按完整变量名匹配，再参考备注中的
+              完整名称和唯一前缀；121 表已有的 A_ 报警人工纠正保持不变，其余变量沿用同一原则纠正。
+              原 SCADA 中文不覆盖，作为搜索别名保留。没有点表译名时，才依次使用旧人工对照、
+              symbols 文件内建中文和 CamelCase 分词词典。
+            </p>
+            <p>
+              纠正以风机专业语义为准：PCS/Converter/变流器统一显示为“变频器”，Inu/转子侧归一为
+              “机侧”，Isu 归一为“网侧”，桨叶编号统一显示为阿拉伯数字；同时修正“平局→平均”、
+              “风速→风扇”以及 YawError、RequestedState、Shutdown count 等明显误译。
+              搜索时继续兼容半泄/半刹、软起/软启、轴/桨/桨叶编号、机侧/转子侧和变频器前后词序。
+            </p>
+            <p>
+              内置 symbols 中的 Description 和 Display Name 会预先提取、结合风机术语翻译并缓存，
+              现有人工译文优先于缓存；用户新上传文件未命中时才回退到分词词典。
+              Display Location 保持源文件原文，不做机器翻译。
             </p>
           </DocNote>
         </section>

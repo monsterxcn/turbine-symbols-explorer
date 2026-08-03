@@ -103,11 +103,6 @@ export function channelDisplayNameZh(channel: Channel): string {
   return scadaChannelZh(channel) || descZh(en) || channel.Descriptionzh_CN || channel.DisplayNamezh_CN || channelZh(channel)
 }
 
-export function channelDisplayLocationZh(channel: Channel): string {
-  const en = channel.DisplayLocationen_GB || channel.DisplayLocation || ''
-  return descZh(en)
-}
-
 export function channelSummary(channel: Channel, group: ChannelGroup): string {
   switch (group) {
     case 'param':

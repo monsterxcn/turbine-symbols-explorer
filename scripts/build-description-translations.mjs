@@ -28,7 +28,7 @@ const normalizeDescription = (value) => value.replace(/\s+/g, ' ').trim()
 
 function extractDescriptions(xml) {
   const values = []
-  for (const tag of ['Descriptionen_GB', 'Description', 'DisplayNameen_GB', 'DisplayLocationen_GB']) {
+  for (const tag of ['Descriptionen_GB', 'Description', 'DisplayNameen_GB']) {
     const pattern = new RegExp(`<${tag}>([\\s\\S]*?)<\\/${tag}>`, 'g')
     for (const match of xml.matchAll(pattern)) {
       const value = normalizeDescription(decodeXml(match[1]))
@@ -185,11 +185,14 @@ for (const file of (await fs.readdir(XML_DIR)).filter((name) => name.endsWith('.
 }
 
 let translated = {}
-try {
-  const checkpointText = await fs.readFile(CHECKPOINT, 'utf8')
-  translated = JSON.parse(checkpointText.replace(/^\uFEFF/, ''))
-} catch {
-  translated = {}
+for (const cachePath of [CHECKPOINT, OUTPUT_JSON]) {
+  try {
+    const cacheText = await fs.readFile(cachePath, 'utf8')
+    translated = JSON.parse(cacheText.replace(/^\uFEFF/, ''))
+    break
+  } catch {
+    translated = {}
+  }
 }
 const pending = [...all].filter((value) => !translated[value]).sort((a, b) => a.localeCompare(b))
 const batches = makeBatches(pending)

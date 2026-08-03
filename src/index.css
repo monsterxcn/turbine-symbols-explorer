@@ -2868,20 +2868,47 @@ main.app-main {
   }
 }
 
-.impact-expression-title {
+.impact-expression-header {
   flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+}
+
+.impact-expression-title,
+.impact-expression-filter,
+.impact-expression-filter-label {
   display: flex;
   align-items: baseline;
   gap: 6px;
+}
+
+.impact-expression-title {
+  flex: none;
   font-size: 11px;
   font-weight: 650;
 }
 
-.impact-expression-title small {
+.impact-expression-title small,
+.impact-expression-filter-label small {
   color: var(--md-on-surface-variant);
   font-family: var(--font-mono);
   font-size: 9px;
   font-weight: 400;
+}
+
+.impact-expression-filter {
+  min-width: 0;
+  justify-content: flex-end;
+  color: var(--md-on-surface-variant);
+  font-size: 10px;
+}
+
+.impact-expression-filter-label {
+  flex: none;
+  font-weight: 650;
 }
 
 .impact-expression-code {

@@ -16,6 +16,7 @@ import { formatCode } from '../lib/format'
 import { gotoChannel } from '../lib/channelNavigation'
 import { IconActualSize, IconZoomIn, IconZoomOut } from './icons'
 import { Expr } from './Expr'
+import { FilterSummary } from './FilterSummary'
 import { TruncScroll } from './TruncScroll'
 
 const NODE_WIDTH = 210
@@ -142,6 +143,7 @@ function ExpressionMarker({ edge, doc }: { edge: LayoutEdge; doc: SymbolsDoc }) 
   const closeTimerRef = useRef<number | null>(null)
   const [open, setOpen] = useState(false)
   const [position, setPosition] = useState<ExpressionPopoverPosition | null>(null)
+  const filterChannel = edge.target.node.channel
 
   const cancelClose = () => {
     if (closeTimerRef.current !== null) {
@@ -239,7 +241,15 @@ function ExpressionMarker({ edge, doc }: { edge: LayoutEdge; doc: SymbolsDoc }) 
           onBlurCapture={hideSoon}
           onKeyDown={handleKeyDown}
         >
-          <span className="impact-expression-title">计算表达式 <small>Expression</small></span>
+          <span className="impact-expression-header">
+            <span className="impact-expression-title">计算表达式 <small>Expression</small></span>
+            {filterChannel?.FilterType && (
+              <span className="impact-expression-filter">
+                <span className="impact-expression-filter-label">滤波 <small>Filter</small></span>
+                <FilterSummary channel={filterChannel} doc={doc} />
+              </span>
+            )}
+          </span>
           <pre className="code-block impact-expression-code">
             <Expr code={formatCode(edge.expression)} doc={doc} />
           </pre>

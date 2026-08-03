@@ -3,7 +3,6 @@ import type { Channel, SymbolsDoc, SymbolTable } from '../types'
 import {
   CHANNEL_GROUPS,
   channelDescription,
-  channelDisplayLocationZh,
   channelDisplayNameZh,
   channelGroup,
   channelGroupPrefix,
@@ -432,8 +431,7 @@ function detailRows(channel: Channel, doc: SymbolsDoc): DetailRow[] {
   if (channel.HMIGroup) push('HMIGroup', 'HMI 分组', channel.HMIGroup, '变量在本地人机界面中的功能分组', 'HMI Group')
   if (channel.DisplayLocationen_GB || channel.DisplayLocation) {
     const location = channel.DisplayLocationen_GB || channel.DisplayLocation || ''
-    const locationZh = channelDisplayLocationZh(channel)
-    push('DisplayLocation', '显示位置', locationZh ? `${locationZh} / ${location}` : location, '变量在 HMI 或参数界面中的菜单位置', 'Display Location')
+    push('DisplayLocation', '显示位置', location, '变量在 HMI 或参数界面中的原始菜单位置', 'Display Location')
   }
   if (channel.DisplayViewLevel) push('DisplayViewLevel', '查看权限', channel.DisplayViewLevel, '查看该参数所需的权限等级', 'View Level')
   if (channel.DisplayChangeLevel) push('DisplayChangeLevel', '修改权限', channel.DisplayChangeLevel, '修改该参数所需的权限等级', 'Change Level')
@@ -472,7 +470,7 @@ function ParamsBrowser({ doc, group }: { doc: SymbolsDoc; group: ChannelGroup })
         channel.Descriptionen_GB || '',
         zh,
         channelDisplayNameZh(channel),
-        channelDisplayLocationZh(channel),
+        channel.DisplayLocationen_GB || channel.DisplayLocation || '',
         channelAliasText(channel),
         channel.DataType || '',
       ].join(' ')).includes(query)

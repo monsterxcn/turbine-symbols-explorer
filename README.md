@@ -123,8 +123,8 @@ npm run preview  # 预览生产构建
 
 - `outputs/scada-translations/SCADA.UNIT.corrected.xlsx` 是保留原始 115/121 工作表格式的纠正点表，
   生成后的 `src/data/scadaTranslations.ts` 包含显示译名和原 SCADA 搜索别名。
-- `src/data/descriptionTranslations.ts` 缓存所有内置 XML 中的 Description、Display Name 和
-  Display Location 英文文本；现有人工译文优先于该缓存，新上传文件未命中时才回退到词典合成。
+- `src/data/descriptionTranslations.ts` 缓存所有内置 XML 中的 Description 和 Display Name 英文文本；
+  现有人工译文优先于该缓存，新上传文件未命中时才回退到词典合成。Display Location 保留原文。
 - `npm run verify:translations` 检查半泄/半刹、软起/软启、桨叶编号、机侧/转子侧、网侧词序以及
   原译名搜索兼容。工作簿生成脚本依赖 Codex 电子表格运行时提供的 `@oai/artifact-tool`。
 

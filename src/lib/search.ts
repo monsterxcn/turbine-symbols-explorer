@@ -137,8 +137,6 @@ export function buildSearchIndex(doc: SymbolsDoc): SearchEntry[] {
     if (ch.Descriptionzh_CN) fields.push({ label: '描述', text: ch.Descriptionzh_CN })
     if (ch.DisplayLocationen_GB) {
       fields.push({ label: '显示位置', text: ch.DisplayLocationen_GB })
-      const locationZh = descZh(ch.DisplayLocationen_GB)
-      if (locationZh) fields.push({ label: '显示位置', text: locationZh })
     }
     const aliases = channelAliasText(ch)
     if (aliases) fields.push({ label: 'SCADA 原译', text: aliases })
