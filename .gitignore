@@ -28,3 +28,8 @@ dist-ssr
 
 # Local training documents are not published.
 training/teacher/
+
+# Local diagnostic analysis outputs and generated runtimes.
+outputs/
+tmp/
+scripts/__pycache__/
