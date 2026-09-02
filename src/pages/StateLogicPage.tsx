@@ -6,6 +6,8 @@ import { GROUP_COLOR, categoryGroup, type ColorGroup } from '../graph/model'
 import { StateGraph } from '../graph/StateGraph'
 import { StateSidebar } from '../components/StateSidebar'
 import { DockingMenu } from '../components/DockingMenu'
+import { useDescriptionTranslations } from '../lib/useDescriptionTranslations'
+import { DescriptionTranslationStatus } from '../components/DescriptionTranslationStatus'
 
 const GROUP_LABEL: Record<ColorGroup, string> = {
   danger: '紧急/安全链',
@@ -30,6 +32,7 @@ interface Props {
  * 进入时展示各状态机的二级菜单卡片；点击后卡片以 FLIP 动画吸附到导航栏下方。
  */
 export function StateLogicPage({ doc, params }: Props) {
+  const translations = useDescriptionTranslations()
   const machine = params[0] && doc.states.has(params[0]) ? params[0] : null
   const lockedParam = params[1] ?? null
   const locked =
@@ -102,6 +105,8 @@ export function StateLogicPage({ doc, params }: Props) {
         </>
       )}
 
+      <DescriptionTranslationStatus snapshot={translations} />
+
       <DockingMenu
         items={menuItems}
         selected={machine}
@@ -120,7 +125,8 @@ export function StateLogicPage({ doc, params }: Props) {
           />
           {!locked && (
             <div className="graph-hint">
-              移动鼠标聚拢相关状态 · 点击锁定查看详情
+              <span className="graph-hint-desktop">移动鼠标聚拢相关状态 · 点击锁定查看详情</span>
+              <span className="graph-hint-mobile">拖动画布平移查看 · 点击状态锁定详情</span>
             </div>
           )}
           <div className="graph-legend">

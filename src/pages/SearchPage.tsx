@@ -12,12 +12,15 @@ import {
 } from '../lib/search'
 import { goto, replaceRoute } from '../lib/router'
 import { IconRefresh, IconSearch, IconSparkle, IconUpload } from '../components/icons'
+import { useKnowledge } from '../lib/KnowledgeContextStore'
+import { useDiagnosticCase } from '../diagnostics/caseContext'
 import {
   AiChatPanel,
   AiConfigDialog,
-  useAiChat,
-  type ChatAttachment,
 } from '../components/AiAssistant'
+import { useAiChat, type ChatAttachment } from '../components/useAiChat'
+import { useDescriptionTranslations } from '../lib/useDescriptionTranslations'
+import { DescriptionTranslationStatus } from '../components/DescriptionTranslationStatus'
 
 interface Props {
   doc: SymbolsDoc
@@ -159,6 +162,7 @@ function SectionBlock({
  * 会话按数据源持久化，切页返回不丢。
  */
 export function SearchPage({ doc, params }: Props) {
+  const translations = useDescriptionTranslations()
   const routeQuery = params[0] ?? ''
   const [query, setQuery] = useState(routeQuery)
   const [draft, setDraft] = useState('')
@@ -170,8 +174,13 @@ export function SearchPage({ doc, params }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const debounceRef = useRef(0)
 
-  const index = useMemo(() => buildSearchIndex(doc), [doc])
-  const chat = useAiChat(doc, index)
+  const index = useMemo(() => {
+    void translations.revision
+    return buildSearchIndex(doc)
+  }, [doc, translations.revision])
+  const { index: maintenanceKnowledge } = useKnowledge()
+  const { snapshot: diagnosticCase } = useDiagnosticCase()
+  const chat = useAiChat(doc, maintenanceKnowledge, diagnosticCase)
   // AI 模式：有会话（含持久化恢复）或用户主动进入（如先传附件）
   const [aiEntered, setAiEntered] = useState(() => chat.turns.length > 0)
   const aiMode = aiEntered || chat.active
@@ -287,6 +296,7 @@ export function SearchPage({ doc, params }: Props) {
 
   return (
     <div className="page page-search">
+      <DescriptionTranslationStatus snapshot={translations} />
       <div className="page-head">
         <h1 className="ph-zh">搜索</h1>
         <span className="ph-en">Search</span>

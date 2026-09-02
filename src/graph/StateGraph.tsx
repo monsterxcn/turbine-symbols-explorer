@@ -256,7 +256,7 @@ export function StateGraph({ doc, machine, lockedState, onLockChange, insetRight
   }, [insetRight, insetBottom])
 
   return (
-    <div ref={wrapRef} className="graph-wrap" aria-label={`${machine} 状态机转换图`}>
+    <div ref={wrapRef} className="graph-wrap" aria-label={`${machine} 状态机转换图；拖动画布平移，点击状态查看详情`}>
       <canvas ref={canvasRef} />
     </div>
   )

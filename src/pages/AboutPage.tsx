@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import type { SymbolsDoc } from '../types'
 import { useData } from '../lib/DataContextStore'
 import { collectAlarms } from '../lib/alarms'
@@ -6,6 +6,8 @@ import { CHANNEL_GROUPS, channelsInGroup } from '../lib/channels'
 import { ALARM_CATEGORY_ZH } from '../lib/zh'
 import { loadAiProfiles, setActiveAiProfile } from '../lib/ai'
 import { AiConfigDialog } from '../components/AiAssistant'
+import { KnowledgeAudit } from '../components/KnowledgeAudit'
+import { useKnowledge } from '../lib/KnowledgeContextStore'
 import {
   updateSettings,
   useSettings,
@@ -85,9 +87,12 @@ function DocNote({ title, en, children }: { title: string; en: string; children:
 export function AboutPage({ doc }: Props) {
   const settings = useSettings()
   const [aiConfigOpen, setAiConfigOpen] = useState(false)
+  const [knowledgePickError, setKnowledgePickError] = useState('')
+  const knowledgeFileRef = useRef<HTMLInputElement>(null)
   const [aiProfiles, setAiProfiles] = useState(loadAiProfiles)
   const { sources, activeId } = useData()
   const activeSource = sources.find((source) => source.id === activeId)
+  const knowledge = useKnowledge()
 
   const stats = useMemo(() => {
     const alarmGroups = collectAlarms(doc)
@@ -192,6 +197,7 @@ export function AboutPage({ doc }: Props) {
                       }}
                     >
                       {profile.model || '未命名'}
+                      {profile.externalDataEnabled ? ' · 已授权' : ' · 未授权'}
                     </button>
                   ))}
                 </div>
@@ -201,10 +207,46 @@ export function AboutPage({ doc }: Props) {
               </button>
             </div>
           </div>
+          <div className="setting-row">
+            <div className="setting-label">
+              <span>本地检修资料</span>
+              <small className="en">Maintenance Knowledge</small>
+            </div>
+            <div className="setting-ai">
+              {knowledge.index ? (
+                <span className="knowledge-status">
+                  {knowledge.index.loadedChunkCount.toLocaleString()} / {(knowledge.index.manifest.chunkCount ?? knowledge.index.loadedChunkCount).toLocaleString()} 个片段
+                  · {knowledge.index.complete ? '完整包' : '分片包'} · 仅本机内存
+                </span>
+              ) : <span className="knowledge-status muted">未加载</span>}
+              <button className="btn text" disabled={knowledge.loading} onClick={() => knowledgeFileRef.current?.click()}>
+                {knowledge.loading ? '读取中' : knowledge.index ? '更换' : '加载'}
+              </button>
+              {knowledge.index && <button className="btn text" onClick={knowledge.clear}>清除</button>}
+              <input
+                ref={knowledgeFileRef}
+                hidden
+                type="file"
+                multiple
+                accept=".json,.ndjson"
+                onChange={(event) => {
+                  const files = [...(event.target.files || [])]
+                  const manifest = files.find((file) => file.name.toLowerCase() === 'manifest.json')
+                  const chunks = files.filter((file) => /^chunks(?:-\d+)?\.ndjson$/i.test(file.name))
+                  if (!manifest || chunks.length === 0) setKnowledgePickError('请选择同一知识包目录中的 manifest.json 和一个或多个 chunks*.ndjson 分片。')
+                  else { setKnowledgePickError(''); void knowledge.load(manifest, chunks) }
+                  event.target.value = ''
+                }}
+              />
+            </div>
+          </div>
+          {knowledge.index?.manifest && <KnowledgeAudit manifest={knowledge.index.manifest} />}
+          {(knowledge.error || knowledgePickError) && <p className="about-note error">{knowledge.error || knowledgePickError}</p>}
           <p className="about-note">
             配置保存在本浏览器中；标记"规划中"的选项将在对应功能上线后开放。
-            AI 接口为 OpenAI 兼容协议（浏览器直发请求，需允许 CORS），提问时自动注入
-            symbols 程序逻辑、领域知识与对应主控品牌的检修经验。
+            AI 接口为 OpenAI 兼容协议（浏览器直发请求，需允许 CORS）。配置接口不等于授权发送：
+            每个档案必须另行明确开启，才会发送问题、程序逻辑/案例摘要、检修资料命中片段与用户选择的
+            文本附件截取；原始故障文件、完整波形和完整知识包不会自动上传。
           </p>
         </section>
 
@@ -312,7 +354,8 @@ export function AboutPage({ doc }: Props) {
               一并注入提示词；模型被明确要求<b>只依据注入的资料作答</b>，资料未覆盖时必须说明，
               不得编造变量、地址或数值。回答面板可展开"查看注入的上下文"逐条核对。
               接口采用 OpenAI 兼容协议，API 地址、Key 与模型名保存在本浏览器 localStorage，
-              请求由浏览器直接发起（本站无后端），需接口允许跨域（CORS）。
+              请求由浏览器直接发起（本站无后端），需接口允许跨域（CORS）。外部发送授权按配置档案独立保存、
+              新旧档案默认关闭；未授权时页面不会组装首轮案例上下文，请求层也会在网络调用前拒绝。
             </p>
           </DocNote>
         </section>
@@ -401,7 +444,8 @@ export function AboutPage({ doc }: Props) {
             )}
           </div>
           <p className="about-note">
-            本站为纯前端静态站点，无后端、无数据上报；上传的 symbols.xml 仅在浏览器内解析。
+            本站为纯前端静态站点，无转发后端或自动数据上报；上传的 symbols.xml 仅在浏览器内解析。
+            只有用户对指定 AI 配置档案明确授权并主动提问时，最小化的可查看上下文才由浏览器发往该接口。
           </p>
         </section>
       </div>

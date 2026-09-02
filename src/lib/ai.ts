@@ -8,11 +8,15 @@ export interface AiConfig {
   baseUrl: string
   apiKey: string
   model: string
+  /** 用户是否明确允许向这个配置档案对应的外部接口发送问答上下文 */
+  externalDataEnabled: boolean
 }
 
 /** 一条可切换的接口配置档案 */
 export interface AiProfile extends AiConfig {
   id: string
+  /** 只有新版授权界面保存的版本标记存在时，externalDataEnabled 才可生效 */
+  externalDataConsentVersion: 1
 }
 
 export interface AiProfilesState {
@@ -23,6 +27,7 @@ export interface AiProfilesState {
 
 const PROFILES_KEY = 'pts.aiProfiles'
 const LEGACY_KEY = 'pts.aiConfig'
+const EXTERNAL_DATA_CONSENT_VERSION = 1 as const
 
 export const genProfileId = (): string =>
   `p${Date.now().toString(36)}${Math.floor(Math.random() * 46656).toString(36)}`
@@ -33,13 +38,28 @@ export function loadAiProfiles(): AiProfilesState {
     const raw = localStorage.getItem(PROFILES_KEY)
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<AiProfilesState>
-      const profiles = (parsed.profiles ?? [])
+      const storedProfiles = parsed.profiles ?? []
+      const profiles = storedProfiles
         .filter((p): p is AiProfile => Boolean(p && typeof p.id === 'string'))
-        .map((p) => ({ id: p.id, baseUrl: p.baseUrl ?? '', apiKey: p.apiKey ?? '', model: p.model ?? '' }))
+        .map((p) => ({
+          id: p.id,
+          baseUrl: p.baseUrl ?? '',
+          apiKey: p.apiKey ?? '',
+          model: p.model ?? '',
+          // 旧档案没有授权版本，必须迁移为关闭；不能因碰巧存在同名布尔值而继承权限。
+          externalDataEnabled:
+            p.externalDataConsentVersion === EXTERNAL_DATA_CONSENT_VERSION &&
+            p.externalDataEnabled === true,
+          externalDataConsentVersion: EXTERNAL_DATA_CONSENT_VERSION,
+        }))
       const activeId = profiles.some((p) => p.id === parsed.activeId)
         ? (parsed.activeId as string)
         : (profiles[0]?.id ?? '')
-      return { profiles, activeId }
+      const state = { profiles, activeId }
+      if (storedProfiles.some((p) => p.externalDataConsentVersion !== EXTERNAL_DATA_CONSENT_VERSION)) {
+        saveAiProfiles(state)
+      }
+      return state
     }
     const legacy = localStorage.getItem(LEGACY_KEY)
     if (legacy) {
@@ -50,6 +70,8 @@ export function loadAiProfiles(): AiProfilesState {
           baseUrl: c.baseUrl ?? '',
           apiKey: c.apiKey ?? '',
           model: c.model ?? '',
+          externalDataEnabled: false,
+          externalDataConsentVersion: EXTERNAL_DATA_CONSENT_VERSION,
         }
         const state = { profiles: [profile], activeId: profile.id }
         localStorage.setItem(PROFILES_KEY, JSON.stringify(state))
@@ -84,12 +106,23 @@ export function activeAiConfig(): AiConfig {
   const state = loadAiProfiles()
   const profile = state.profiles.find((p) => p.id === state.activeId)
   return profile
-    ? { baseUrl: profile.baseUrl, apiKey: profile.apiKey, model: profile.model }
-    : { baseUrl: '', apiKey: '', model: '' }
+    ? {
+        baseUrl: profile.baseUrl,
+        apiKey: profile.apiKey,
+        model: profile.model,
+        externalDataEnabled: profile.externalDataEnabled,
+      }
+    : { baseUrl: '', apiKey: '', model: '', externalDataEnabled: false }
 }
 
 export const aiConfigured = (config: AiConfig): boolean =>
   Boolean(config.baseUrl.trim() && config.model.trim())
+
+export const aiExternalDataEnabled = (config: AiConfig): boolean =>
+  config.externalDataEnabled === true
+
+export const AI_EXTERNAL_DATA_DISABLED_MESSAGE =
+  '尚未允许向当前 AI 接口发送诊断上下文；请求未发送。请在 AI 问答配置中查看数据范围并明确开启。'
 
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant'
@@ -119,6 +152,10 @@ export async function* streamChat(
   messages: ChatMessage[],
   signal: AbortSignal,
 ): AsyncGenerator<string> {
+  // 请求层独立把关，避免其他调用方绕过界面层的授权检查。
+  if (!aiExternalDataEnabled(config)) {
+    throw new Error(AI_EXTERNAL_DATA_DISABLED_MESSAGE)
+  }
   const res = await fetch(chatEndpoint(config.baseUrl), {
     method: 'POST',
     headers: {

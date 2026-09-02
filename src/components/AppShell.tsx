@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { NAV_ITEMS, type NavPath } from '../lib/zh'
+import { NAV_ITEMS, type NavPath } from '../lib/navigation'
 import { useData } from '../lib/DataContextStore'
 import { SourceDialog } from './SourceDialog'
 import {
@@ -11,9 +11,11 @@ import {
   IconSearch,
   IconTune,
   IconTurbine,
+  IconWaveform,
 } from './icons'
 
 const NAV_ICONS: Record<NavPath, typeof IconHub> = {
+  diagnostics: IconWaveform,
   states: IconHub,
   alarms: IconAlert,
   params: IconTune,

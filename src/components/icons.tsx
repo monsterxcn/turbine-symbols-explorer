@@ -113,6 +113,27 @@ export const IconBuild = ({ size = 34, className }: IconProps) => (
   </svg>
 )
 
+export const IconWaveform = ({ size = 20, className }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <path d="M2.5 12h3l2-6 3.2 12 2.8-9 2.2 6H22" />
+  </svg>
+)
+
+export const IconDownload = ({ size = 20, className }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <path d="M12 4v11M7.5 11 12 15.5 16.5 11" />
+    <path d="M4 18.5h16" />
+  </svg>
+)
+
+export const IconPrint = ({ size = 20, className }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <path d="M6.5 8V4.5h11V8M6.5 17.5v2h11v-2" />
+    <rect x="4" y="8" width="16" height="9.5" rx="1.8" />
+    <path d="M8 14h8M17 11.5h.01" />
+  </svg>
+)
+
 export const IconZoomIn = ({ size = 18, className }: IconProps) => (
   <svg {...base(size)} className={className}>
     <circle cx="10.5" cy="10.5" r="6.5" />

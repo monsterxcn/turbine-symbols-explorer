@@ -7,6 +7,8 @@ import { DockingMenu } from '../components/DockingMenu'
 import { AlarmSidebar } from '../components/AlarmSidebar'
 import { IconSearch } from '../components/icons'
 import { normalizeSearchText } from '../lib/translations'
+import { useDescriptionTranslations } from '../lib/useDescriptionTranslations'
+import { DescriptionTranslationStatus } from '../components/DescriptionTranslationStatus'
 
 interface Props {
   doc: SymbolsDoc
@@ -20,7 +22,11 @@ interface Props {
  * 下方为该分类的报警表格，点击行在侧边栏展示详情与溯源链。
  */
 export function AlarmLogicPage({ doc, params }: Props) {
-  const groups = useMemo(() => collectAlarms(doc), [doc])
+  const translations = useDescriptionTranslations()
+  const groups = useMemo(() => {
+    void translations.revision
+    return collectAlarms(doc)
+  }, [doc, translations.revision])
   const category = params[0] && groups.some((g) => g.category === params[0]) ? params[0] : null
   const group = groups.find((g) => g.category === category)
   const selected: AlarmInfo | null =
@@ -83,6 +89,8 @@ export function AlarmLogicPage({ doc, params }: Props) {
           </div>
         </>
       )}
+
+      <DescriptionTranslationStatus snapshot={translations} />
 
       <DockingMenu
         items={menuItems}

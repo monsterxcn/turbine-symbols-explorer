@@ -1,16 +1,30 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { DataProvider } from './lib/DataContext'
 import { useData } from './lib/DataContextStore'
-import type { NavPath } from './lib/zh'
+import type { NavPath } from './lib/navigation'
 import { parseHash, goto, type Route } from './lib/router'
 import { AppShell } from './components/AppShell'
 import { ErrorPanel } from './components/SourceDialog'
-import { StateLogicPage } from './pages/StateLogicPage'
-import { AlarmLogicPage } from './pages/AlarmLogicPage'
-import { ParamsPage } from './pages/ParamsPage'
-import { SearchPage } from './pages/SearchPage'
-import { AboutPage } from './pages/AboutPage'
-import { CreationStoryPage } from './pages/CreationStoryPage'
+import { KnowledgeProvider } from './lib/KnowledgeContext'
+import { DiagnosticCaseProvider } from './diagnostics/DiagnosticCaseProvider'
+
+// 页面解析器和大索引只在实际进入相应工作区时下载，保证外壳和导航先可交互。
+const DiagnosticsPage = lazy(() => import('./pages/DiagnosticsPage').then(({ DiagnosticsPage }) => ({ default: DiagnosticsPage })))
+const StateLogicPage = lazy(() => import('./pages/StateLogicPage').then(({ StateLogicPage }) => ({ default: StateLogicPage })))
+const AlarmLogicPage = lazy(() => import('./pages/AlarmLogicPage').then(({ AlarmLogicPage }) => ({ default: AlarmLogicPage })))
+const ParamsPage = lazy(() => import('./pages/ParamsPage').then(({ ParamsPage }) => ({ default: ParamsPage })))
+const SearchPage = lazy(() => import('./pages/SearchPage').then(({ SearchPage }) => ({ default: SearchPage })))
+const AboutPage = lazy(() => import('./pages/AboutPage').then(({ AboutPage }) => ({ default: AboutPage })))
+const CreationStoryPage = lazy(() => import('./pages/CreationStoryPage').then(({ CreationStoryPage }) => ({ default: CreationStoryPage })))
+
+function PageLoading() {
+  return (
+    <div className="center-note" role="status" aria-live="polite">
+      <div className="spinner" aria-hidden />
+      <div style={{ textAlign: 'center' }}>正在打开工作区…<br /><small>Loading workspace…</small></div>
+    </div>
+  )
+}
 
 function Router() {
   const [route, setRoute] = useState<Route>(parseHash)
@@ -84,23 +98,26 @@ function Router() {
     )
   } else {
     switch (route.page) {
+      case 'diagnostics':
+        content = <Suspense fallback={<PageLoading />}><DiagnosticsPage /></Suspense>
+        break
       case 'states':
-        content = <StateLogicPage doc={doc} params={route.segs} />
+        content = <Suspense fallback={<PageLoading />}><StateLogicPage doc={doc} params={route.segs} /></Suspense>
         break
       case 'alarms':
-        content = <AlarmLogicPage doc={doc} params={route.segs} />
+        content = <Suspense fallback={<PageLoading />}><AlarmLogicPage doc={doc} params={route.segs} /></Suspense>
         break
       case 'params':
-        content = <ParamsPage doc={doc} params={route.segs} />
+        content = <Suspense fallback={<PageLoading />}><ParamsPage doc={doc} params={route.segs} /></Suspense>
         break
       case 'search':
-        content = <SearchPage doc={doc} params={route.segs} />
+        content = <Suspense fallback={<PageLoading />}><SearchPage doc={doc} params={route.segs} /></Suspense>
         break
       case 'about':
-        content = <AboutPage doc={doc} />
+        content = <Suspense fallback={<PageLoading />}><AboutPage doc={doc} /></Suspense>
         break
       case 'story':
-        content = <CreationStoryPage />
+        content = <Suspense fallback={<PageLoading />}><CreationStoryPage /></Suspense>
         break
     }
   }
@@ -114,8 +131,12 @@ function Router() {
 
 export default function App() {
   return (
-    <DataProvider>
-      <Router />
-    </DataProvider>
+    <KnowledgeProvider>
+      <DataProvider>
+        <DiagnosticCaseProvider>
+          <Router />
+        </DiagnosticCaseProvider>
+      </DataProvider>
+    </KnowledgeProvider>
   )
 }

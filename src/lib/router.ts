@@ -1,4 +1,4 @@
-import { NAV_ITEMS, type NavPath } from './zh'
+import { NAV_ITEMS, type NavPath } from './navigation'
 
 export interface Route {
   page: NavPath | 'story'

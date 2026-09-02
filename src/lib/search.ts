@@ -4,6 +4,7 @@ import { channelRouteSegments, channelZh } from './channels'
 import { channelKind, KIND_LABEL, type ChannelKind } from './trace'
 import { categoryZh, descZh, machineZh, stateZh, ALARM_CATEGORY_ZH } from './zh'
 import { channelAliasText, normalizeSearchText } from './translations'
+import { descriptionTranslationSnapshot } from './descriptionTranslations'
 
 /** 搜索结果分区 */
 export type SearchSection = 'state' | 'alarm' | 'channel'
@@ -56,12 +57,13 @@ const push = (list: SearchEntry[], entry: Omit<SearchEntry, 'haystack'>) => {
   list.push({ ...entry, haystack: buildHaystack(entry) })
 }
 
-const INDEX_CACHE = new WeakMap<SymbolsDoc, SearchEntry[]>()
+const INDEX_CACHE = new WeakMap<SymbolsDoc, { revision: number; entries: SearchEntry[] }>()
 
 /** 为整份 symbols 文档建立搜索索引（同一文档只构建一次，跨页面复用） */
 export function buildSearchIndex(doc: SymbolsDoc): SearchEntry[] {
+  const revision = descriptionTranslationSnapshot().revision
   const cached = INDEX_CACHE.get(doc)
-  if (cached) return cached
+  if (cached?.revision === revision) return cached.entries
   const entries: SearchEntry[] = []
 
   // ---- 状态 ----
@@ -157,7 +159,7 @@ export function buildSearchIndex(doc: SymbolsDoc): SearchEntry[] {
     })
   }
 
-  INDEX_CACHE.set(doc, entries)
+  INDEX_CACHE.set(doc, { revision, entries })
   return entries
 }
 

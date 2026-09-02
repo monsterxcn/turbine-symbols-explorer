@@ -10,6 +10,9 @@ const XML_DIR = path.join(ROOT, 'public', 'data')
 const OUTPUT_DIR = path.join(ROOT, 'outputs', 'scada-translations')
 const OUTPUT_JSON = path.join(OUTPUT_DIR, 'description-translations.json')
 const OUTPUT_TS = path.join(ROOT, 'src', 'data', 'descriptionTranslations.ts')
+// Runtime uses a URL-loaded JSON asset so the large dictionary is not bundled
+// into the initial JavaScript or every page's shared chunk.
+const OUTPUT_RUNTIME_JSON = path.join(ROOT, 'src', 'data', 'descriptionTranslations.json')
 const CHECKPOINT = path.join(OUTPUT_DIR, '.description-translations.partial.json')
 const SOURCE_JSON = path.join(OUTPUT_DIR, 'description-source.json')
 const extractOnly = process.argv.includes('--extract-only')
@@ -230,4 +233,5 @@ const lines = [
 for (const [en, zh] of entries) lines.push(`  ${JSON.stringify(en)}: ${JSON.stringify(zh)},`)
 lines.push('}', '')
 await fs.writeFile(OUTPUT_TS, lines.join('\n'), 'utf8')
+await fs.writeFile(OUTPUT_RUNTIME_JSON, JSON.stringify(audit), 'utf8')
 console.log(`Wrote ${entries.length} description translations`)

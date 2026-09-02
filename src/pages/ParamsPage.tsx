@@ -31,6 +31,8 @@ import { describeExpressionEffect } from '../lib/expressionMeaning'
 import { hardwareAddressInfo } from '../lib/hardwareAddress'
 import { ParamEmpty } from '../components/ParamEmpty'
 import { channelAliasText, normalizeSearchText } from '../lib/translations'
+import { useDescriptionTranslations } from '../lib/useDescriptionTranslations'
+import { DescriptionTranslationStatus } from '../components/DescriptionTranslationStatus'
 
 interface Props {
   doc: SymbolsDoc
@@ -450,7 +452,7 @@ function detailRows(channel: Channel, doc: SymbolsDoc): DetailRow[] {
   return sortDetailRows(rows, channelGroup(channel.Name || ''))
 }
 
-function ParamsBrowser({ doc, group }: { doc: SymbolsDoc; group: ChannelGroup }) {
+function ParamsBrowser({ doc, group, translationRevision }: { doc: SymbolsDoc; group: ChannelGroup; translationRevision: number }) {
   const stateKey = listStateKey(doc, group)
   const initialState = paramsListState.get(stateKey)
   const [filter, setFilter] = useState(initialState?.filter || '')
@@ -460,6 +462,7 @@ function ParamsBrowser({ doc, group }: { doc: SymbolsDoc; group: ChannelGroup })
   const meta = CHANNEL_GROUPS.find((item) => item.key === group)!
   const columns = useMemo(() => visibleColumns(group, doc, channels), [group, doc, channels])
   const visible = useMemo(() => {
+    void translationRevision
     const query = normalizeSearchText(filter)
     if (!query) return channels
     return channels.filter((channel) => {
@@ -475,7 +478,7 @@ function ParamsBrowser({ doc, group }: { doc: SymbolsDoc; group: ChannelGroup })
         channel.DataType || '',
       ].join(' ')).includes(query)
     })
-  }, [channels, filter])
+  }, [channels, filter, translationRevision])
 
   const saveListState = () => {
     const scroll = scrollRef.current
@@ -574,11 +577,14 @@ function ParamsBrowser({ doc, group }: { doc: SymbolsDoc; group: ChannelGroup })
   )
 }
 
-function ChannelDetail({ doc, name, channel }: { doc: SymbolsDoc; name: string; channel: Channel }) {
+function ChannelDetail({ doc, name, channel, translationRevision }: { doc: SymbolsDoc; name: string; channel: Channel; translationRevision: number }) {
   const group = channelGroup(name)
   const meta = CHANNEL_GROUPS.find((item) => item.key === group)!
   const description = channelDescription(channel)
-  const rows = useMemo(() => detailRows(channel, doc), [channel, doc])
+  const rows = useMemo(() => {
+    void translationRevision
+    return detailRows(channel, doc)
+  }, [channel, doc, translationRevision])
   const alarmTrace = useMemo(() => (group === 'alarm' ? buildTrace(doc, name) : null), [doc, group, name])
   const impact = useMemo(() => (group !== 'alarm' ? buildAlarmImpact(doc, name) : null), [doc, group, name])
 
@@ -717,6 +723,7 @@ function TablesBrowser({ doc }: { doc: SymbolsDoc }) {
 }
 
 export function ParamsPage({ doc, params }: Props) {
+  const translations = useDescriptionTranslations()
   const first = params[0]
   const showTables = first === 'Tables'
   const prefixGroup = first && !showTables ? channelPrefixGroup(first) : undefined
@@ -752,6 +759,7 @@ export function ParamsPage({ doc, params }: Props) {
 
   return (
     <div className="page page-params">
+      <DescriptionTranslationStatus snapshot={translations} />
       {!first && (
         <>
           <div className="page-head">
@@ -779,8 +787,8 @@ export function ParamsPage({ doc, params }: Props) {
       )}
 
       {showTables && <TablesBrowser doc={doc} />}
-      {group && !showingDetail && <ParamsBrowser key={`${doc.meta.version}:${group}`} doc={doc} group={group} />}
-      {channelName && channel && <ChannelDetail doc={doc} name={channelName} channel={channel} />}
+      {group && !showingDetail && <ParamsBrowser key={`${doc.meta.version}:${group}`} doc={doc} group={group} translationRevision={translations.revision} />}
+      {channelName && channel && <ChannelDetail doc={doc} name={channelName} channel={channel} translationRevision={translations.revision} />}
       {first && !channel && !showTables && (!group || params[1]) && (
         <div className="center-note">当前文件中未找到变量 “{channelName || params.join('/')}”。</div>
       )}

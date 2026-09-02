@@ -6,7 +6,7 @@
  * 合成结果供辅助理解，界面同时保留英文原名。
  */
 
-import { DESCRIPTION_ZH } from '../data/descriptionTranslations'
+import { findDescriptionTranslation } from './descriptionTranslations'
 
 export const MACHINE_ZH: Record<string, string> = {
   Controller: '控制器',
@@ -751,7 +751,7 @@ const DESC_ZH: Record<string, string> = {
 export function descZh(desc: string | undefined): string {
   if (!desc) return ''
   const key = desc.replace(/\s+/g, ' ').trim()
-  return DESC_ZH[key] ?? DESCRIPTION_ZH[key] ?? ''
+  return DESC_ZH[key] ?? findDescriptionTranslation(key)
 }
 
 /** 报警分类（AlarmCategory）中文与说明（措辞依据培训 PPT） */
@@ -789,14 +789,3 @@ export const ALARM_RESET_ZH: Record<string, string> = {
   MR: '手动复位',
   AT: '自动复位',
 }
-
-/** 页面导航等 UI 双语文案 */
-export const NAV_ITEMS = [
-  { path: 'states', zh: '状态逻辑', en: 'State Logic' },
-  { path: 'alarms', zh: '报警逻辑', en: 'Alarm Logic' },
-  { path: 'params', zh: '参数变量', en: 'Parameters' },
-  { path: 'search', zh: '搜索', en: 'Search' },
-  { path: 'about', zh: '关于', en: 'About' },
-] as const
-
-export type NavPath = (typeof NAV_ITEMS)[number]['path']

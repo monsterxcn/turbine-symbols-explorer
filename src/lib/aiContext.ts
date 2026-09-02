@@ -15,6 +15,8 @@ import { channelDescription, channelZh } from './channels'
 import { engineeringValueText } from './units'
 import { ALARM_CATEGORY_ZH, ALARM_RESET_ZH, RESPONSE_ZH, descZh, machineZh, stateZh } from './zh'
 import { normalizeSearchText } from './translations'
+import { knowledgeContext, type KnowledgeIndex } from './knowledge'
+import { diagnosticSnapshotContext, type DiagnosticCaseSnapshot } from '../diagnostics/caseContext'
 
 /** 领域知识摘要（随每次提问注入，让通用模型立即具备风机主控背景） */
 export const DOMAIN_PRIMER = `本资料来自联合动力风电机组巴赫曼（Bachmann）主控的程序表 symbols.xml，程序由“通道 Channel”与“状态机 States”构成。
@@ -99,6 +101,8 @@ const SYSTEM_PROMPT = `你是风电机组主控程序与检修专家，熟悉联
 - 用中文回答，使用 Markdown 排版（小标题、列表、代码块）；变量保留英文全名（如 A_GenSpeedTooHigh），不要编造上下文中不存在的变量、地址或数值。
 - 先给一句话结论；随后视问题分点说明：触发链路（从报警条件到物理信号）、可能原因、现场检查建议。
 - 程序逻辑结论必须以【程序逻辑上下文】为准；现场检查建议可结合【检修经验参考】，但要注明哪些判断来自经验推断而非程序逻辑。
+- 【本地检修资料引用】中的内容才可称为厂家/检修资料事实；引用必须原样保留资料路径和定位，不得编造页码、章节或资料结论。
+- 明确区分程序事实、实测数据事实、检修资料事实和经验推断；没有证据时写“提供的资料未覆盖”。
 - 引用阈值时注明单位与换算（内部 SI 与显示单位的区别）。
 - 上下文不足以支撑的判断，明确说“提供的资料未覆盖”，并说明还需要哪些信息。
 - 多轮追问时保持与此前回答一致的变量与结论，除非用户提供了新信息。`
@@ -313,6 +317,8 @@ export function buildAiMessages(
   question: string,
   doc: SymbolsDoc,
   index: SearchEntry[],
+  maintenanceKnowledge?: KnowledgeIndex | null,
+  diagnosticCase?: DiagnosticCaseSnapshot | null,
 ): AiContextResult {
   let entities = detectEntities(question, doc, index)
   if (entities.channels.length === 0 && entities.states.length === 0) {
@@ -344,7 +350,7 @@ export function buildAiMessages(
     contextBody = '（未能从问题中定位到具体的报警/变量/状态。请提醒用户给出报警英文名（A_ 开头）、变量名或界面上显示的中文名，以便注入对应逻辑。）'
   }
 
-  const contextText = `程序版本: ${doc.meta.version}${doc.meta.projectName ? `（${doc.meta.projectName}）` : ''}\n主控品牌: ${doc.meta.brand === 'beckhoff' ? '倍福 Beckhoff (TwinCAT)' : '巴赫曼 Bachmann'}\n\n【领域知识】\n${DOMAIN_PRIMER}\n\n【程序逻辑上下文】\n${contextBody}\n\n【检修经验参考】\n${experienceFor(question, doc)}`
+  const contextText = `程序版本: ${doc.meta.version}${doc.meta.projectName ? `（${doc.meta.projectName}）` : ''}\n主控品牌: ${doc.meta.brand === 'beckhoff' ? '倍福 Beckhoff (TwinCAT)' : '巴赫曼 Bachmann'}\n\n【领域知识】\n${DOMAIN_PRIMER}\n\n【程序逻辑上下文】\n${contextBody}\n\n${diagnosticSnapshotContext(diagnosticCase ?? null)}\n\n【本地检修资料引用】\n${knowledgeContext(maintenanceKnowledge, question)}\n\n【检修经验参考】\n${experienceFor(question, doc)}`
 
   const messages: ChatMessage[] = [
     { role: 'system', content: SYSTEM_PROMPT },

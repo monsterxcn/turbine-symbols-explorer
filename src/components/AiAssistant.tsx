@@ -1,19 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { SymbolsDoc } from '../types'
-import type { SearchEntry } from '../lib/search'
 import {
-  activeAiConfig,
-  aiConfigured,
   genProfileId,
   loadAiProfiles,
   saveAiProfiles,
-  streamChat,
   type AiProfile,
-  type ChatMessage,
 } from '../lib/ai'
-import { buildAiMessages } from '../lib/aiContext'
 import { Markdown } from './Markdown'
 import { IconClose, IconSparkle, IconStop } from './icons'
+import type { AiChat } from './useAiChat'
 
 /* ============ AI 配置弹窗 ============ */
 
@@ -23,7 +18,14 @@ interface ConfigProps {
   onSaved?: () => void
 }
 
-const emptyProfile = (): AiProfile => ({ id: genProfileId(), baseUrl: '', apiKey: '', model: '' })
+const emptyProfile = (): AiProfile => ({
+  id: genProfileId(),
+  baseUrl: '',
+  apiKey: '',
+  model: '',
+  externalDataEnabled: false,
+  externalDataConsentVersion: 1,
+})
 
 /** AI 接口配置弹窗：支持多个配置档案，右上分段切换生效档案在关于页完成 */
 export function AiConfigDialog({ onClose, onSaved }: ConfigProps) {
@@ -121,7 +123,7 @@ export function AiConfigDialog({ onClose, onSaved }: ConfigProps) {
             <span>API 地址 <small>OpenAI 兼容，如 https://api.example.com/v1</small></span>
             <input
               value={editing.baseUrl}
-              onChange={(e) => set({ baseUrl: e.target.value })}
+              onChange={(e) => set({ baseUrl: e.target.value, externalDataEnabled: false })}
               placeholder="https://api.example.com/v1"
               autoComplete="off"
               spellCheck={false}
@@ -147,6 +149,23 @@ export function AiConfigDialog({ onClose, onSaved }: ConfigProps) {
               spellCheck={false}
             />
           </label>
+          <label className="ai-external-consent">
+            <input
+              type="checkbox"
+              checked={editing.externalDataEnabled}
+              onChange={(event) => set({ externalDataEnabled: event.target.checked })}
+            />
+            <span>
+              <b>允许向此档案配置的外部 AI 接口发送诊断上下文</b>
+              <small>
+                开启后，提问时可能发送：问题和对话、选中的程序逻辑摘要、当前案例的结构化摘要及来源名称/位置、
+                检索到的检修资料片段/引用，以及你明确选择的文本附件截取内容。
+              </small>
+              <small>
+                原始故障文件、完整波形和完整检修资料知识包不会被自动上传。授权仅对当前配置档案生效，可随时关闭。
+              </small>
+            </span>
+          </label>
           <p className="ai-config-note">
             可保存多个接口配置，在关于页"系统配置 → AI 问答接口"中一键切换生效档案。
             请求由浏览器直接发起（本站无后端），接口需允许跨域（CORS）。
@@ -161,212 +180,6 @@ export function AiConfigDialog({ onClose, onSaved }: ConfigProps) {
       </div>
     </div>
   )
-}
-
-/* ============ 多轮对话状态 ============ */
-
-export interface ChatAttachment {
-  name: string
-  text: string
-}
-
-export interface ChatTurn {
-  role: 'user' | 'assistant'
-  content: string
-  attachmentName?: string
-}
-
-export type AiChatStatus = 'idle' | 'running' | 'error' | 'unconfigured'
-
-export interface AiChat {
-  turns: ChatTurn[]
-  status: AiChatStatus
-  error: string
-  entityLabels: string[]
-  contextText: string
-  /** 对话进行中（搜索页据此切换 AI 模式） */
-  active: boolean
-  ask: (question: string, attachment?: ChatAttachment | null) => void
-  stop: () => void
-  reset: () => void
-  retry: () => void
-}
-
-const withAttachment = (content: string, attachment?: ChatAttachment | null): string =>
-  attachment
-    ? `${content}\n\n【用户上传附件 ${attachment.name}（截取）】\n${attachment.text}`
-    : content
-
-interface PersistedChat {
-  turns: ChatTurn[]
-  history: ChatMessage[]
-  entityLabels: string[]
-  contextText: string
-}
-
-/** 会话按 symbols 文档持久化：切换页面后回到搜索页对话仍在（刷新页面清空） */
-const CHAT_STORE = new WeakMap<SymbolsDoc, PersistedChat>()
-
-/** 多轮 AI 对话：首轮注入 RAG 上下文，后续追问沿用同一会话历史 */
-export function useAiChat(doc: SymbolsDoc, index: SearchEntry[]): AiChat {
-  const persisted = CHAT_STORE.get(doc)
-  const [turns, setTurns] = useState<ChatTurn[]>(persisted?.turns ?? [])
-  const [status, setStatus] = useState<AiChatStatus>('idle')
-  const [error, setError] = useState('')
-  const [entityLabels, setEntityLabels] = useState<string[]>(persisted?.entityLabels ?? [])
-  const [contextText, setContextText] = useState(persisted?.contextText ?? '')
-  const historyRef = useRef<ChatMessage[]>(persisted?.history ?? [])
-  const abortRef = useRef<AbortController | null>(null)
-  const seqRef = useRef(0)
-
-  const reset = useCallback(() => {
-    seqRef.current += 1
-    abortRef.current?.abort()
-    CHAT_STORE.delete(docRef.current)
-    historyRef.current = []
-    setTurns([])
-    setStatus('idle')
-    setError('')
-    setEntityLabels([])
-    setContextText('')
-  }, [])
-
-  // 数据源切换时加载对应文档的会话；卸载时中断流（已生成部分保留展示）
-  const docRef = useRef(doc)
-  useEffect(() => {
-    if (docRef.current !== doc) {
-      docRef.current = doc
-      seqRef.current += 1
-      abortRef.current?.abort()
-      const next = CHAT_STORE.get(doc)
-      historyRef.current = next?.history ?? []
-      setTurns(next?.turns ?? [])
-      setStatus('idle')
-      setError('')
-      setEntityLabels(next?.entityLabels ?? [])
-      setContextText(next?.contextText ?? '')
-    }
-  }, [doc])
-  useEffect(() => () => abortRef.current?.abort(), [])
-
-  // 持久化会话（turns/labels/context 变化或流结束时）
-  useEffect(() => {
-    if (turns.length === 0) return
-    CHAT_STORE.set(doc, {
-      turns,
-      history: historyRef.current,
-      entityLabels,
-      contextText,
-    })
-  }, [doc, turns, entityLabels, contextText, status])
-
-  const runStream = useCallback(async () => {
-    const config = activeAiConfig()
-    if (!aiConfigured(config)) {
-      setStatus('unconfigured')
-      return
-    }
-    const seq = (seqRef.current += 1)
-    setStatus('running')
-    setError('')
-    setTurns((prev) => [...prev, { role: 'assistant', content: '' }])
-    const controller = new AbortController()
-    abortRef.current = controller
-    let acc = ''
-    try {
-      for await (const delta of streamChat(config, historyRef.current, controller.signal)) {
-        if (seqRef.current !== seq) return
-        acc += delta
-        setTurns((prev) => {
-          const next = [...prev]
-          next[next.length - 1] = { role: 'assistant', content: acc }
-          return next
-        })
-      }
-      if (seqRef.current !== seq) return
-      historyRef.current = [...historyRef.current, { role: 'assistant', content: acc }]
-      setStatus('idle')
-    } catch (err) {
-      if (seqRef.current !== seq) return
-      if (controller.signal.aborted) {
-        if (acc) historyRef.current = [...historyRef.current, { role: 'assistant', content: acc }]
-        setTurns((prev) =>
-          prev[prev.length - 1]?.role === 'assistant' && !prev[prev.length - 1].content
-            ? prev.slice(0, -1)
-            : prev,
-        )
-        setStatus('idle')
-      } else {
-        setTurns((prev) =>
-          prev[prev.length - 1]?.role === 'assistant' && !prev[prev.length - 1].content
-            ? prev.slice(0, -1)
-            : prev,
-        )
-        setStatus('error')
-        setError(err instanceof Error ? err.message : String(err))
-      }
-    }
-  }, [])
-
-  const ask = useCallback(
-    (question: string, attachment?: ChatAttachment | null) => {
-      const trimmed = question.trim()
-      if (!trimmed && !attachment) return
-      if (!aiConfigured(activeAiConfig())) {
-        setStatus('unconfigured')
-        return
-      }
-      abortRef.current?.abort()
-      if (historyRef.current.length === 0) {
-        const built = buildAiMessages(trimmed || `请分析附件 ${attachment?.name ?? ''}`, doc, index)
-        const messages = [...built.messages]
-        messages[messages.length - 1] = {
-          ...messages[messages.length - 1],
-          content: withAttachment(messages[messages.length - 1].content, attachment),
-        }
-        historyRef.current = messages
-        setEntityLabels(built.entityLabels)
-        setContextText(built.contextText)
-      } else {
-        historyRef.current = [
-          ...historyRef.current,
-          { role: 'user', content: withAttachment(trimmed || '（见附件）', attachment) },
-        ]
-      }
-      setTurns((prev) => [
-        ...prev,
-        { role: 'user', content: trimmed || '（附件分析）', attachmentName: attachment?.name },
-      ])
-      void runStream()
-    },
-    [doc, index, runStream],
-  )
-
-  const stop = useCallback(() => {
-    abortRef.current?.abort()
-  }, [])
-
-  const retry = useCallback(() => {
-    if (historyRef.current.length === 0) return
-    if (historyRef.current[historyRef.current.length - 1]?.role === 'assistant') {
-      historyRef.current = historyRef.current.slice(0, -1)
-    }
-    setTurns((prev) => (prev[prev.length - 1]?.role === 'assistant' ? prev.slice(0, -1) : prev))
-    void runStream()
-  }, [runStream])
-
-  return {
-    turns,
-    status,
-    error,
-    entityLabels,
-    contextText,
-    active: turns.length > 0 || status === 'unconfigured',
-    ask,
-    stop,
-    reset,
-    retry,
-  }
 }
 
 /* ============ 对话面板 ============ */
@@ -419,6 +232,14 @@ export function AiChatPanel({ doc, chat, onClose, onOpenConfig }: PanelProps) {
         <div className="ai-unconfigured">
           <p>尚未配置 AI 接口。填入 API 地址、Key 与模型名后重新发送问题即可。</p>
           <button className="btn filled" onClick={onOpenConfig}>去配置</button>
+        </div>
+      ) : chat.status === 'external-disabled' ? (
+        <div className="ai-unconfigured ai-external-disabled">
+          <p>
+            当前 AI 接口已配置，但尚未授权发送诊断上下文，本次请求未发送。
+            请先查看将发送的数据范围，再为当前配置档案明确开启授权。
+          </p>
+          <button className="btn filled" onClick={onOpenConfig}>查看并授权</button>
         </div>
       ) : (
         <div className="chat-turns">
