@@ -413,6 +413,9 @@ describe('diagnostic report and AI case context', () => {
   it('writes parsed Observer, Pitch and history summaries without asserting a root cause', () => {
     const observer: ObserverFaultRecord = {
       fileName: 'BZ21.flt',
+      observerProfileId: 'longyuan-gen3-v231',
+      observerProfileName: '龙源三代 2.0MW',
+      observerVersion: 'Observer V2.3.1 b（三期）',
       header: {
         formatMarker: 100, deviceId: 'inu_v2.0', side: 'machine', faultCode: 0x81, faultCodeHex: '0x0081',
         timestamp: '2026-08-02T22:14:31', timestampDate: new Date(), sampleLength: 3, sampleDivisor: 1,
@@ -467,8 +470,8 @@ describe('diagnostic report and AI case context', () => {
     const markdown = reportToMarkdown(report)
     expect(markdown).toContain('直流母线：最小 10，最大 12')
     expect(markdown).toContain('0x0081（十进制 129）：网侧故障')
-    expect(markdown).toContain('龙源-国电龙源电气三代2.0MW变流器使用说明书.pdf')
-    expect(markdown).toContain('第 75 页，表 8.2')
+    expect(markdown).toContain('龙源-国电龙源电气2.0MW变流器故障排查手册V1.0.pdf')
+    expect(markdown).toContain('三、故障类型（机侧故障表）')
     expect(markdown).toContain('最大离散度 1')
     expect(markdown).toContain('不能单凭差异判定跟随故障')
     expect(markdown).toContain('不包含厂家阈值')

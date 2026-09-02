@@ -131,11 +131,12 @@ describe('案例资料完整性', () => {
     const flt = {
       ...source('x.flt'),
       observerDeviceId: 'inu_v2.0',
+      observerProfileId: 'longyuan-gen3-v231',
       observerDefinitionMatched: true,
       observerUnmappedChannelCount: 1,
     }
-    const readiness = assessCaseReadiness([flt, source('inu_v2.0.dev')])
-    expect(readiness.capabilities.join(' ')).toContain('已由严格匹配 .dev 定义')
+    const readiness = assessCaseReadiness([flt])
+    expect(readiness.capabilities.join(' ')).toContain('当前内置设备档案')
     expect(readiness.requests.map((item) => item.id)).not.toContain('need-observer-dev')
     expect(readiness.requests.find((item) => item.id === 'need-observer-channel-coverage')?.available).toContain('1 个')
   })

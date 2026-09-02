@@ -41,6 +41,8 @@ import {
   parseFastFoolsHistoryCsv,
 } from './history'
 import { selectBachmannSymbolsByPath } from './bachmannSymbolsSelection'
+import { resolveObserverProfile } from './observerProfiles'
+import type { ObserverProfileId } from './observerProfileCatalog'
 
 const worker = self as DedicatedWorkerGlobalScope
 
@@ -152,7 +154,7 @@ async function parseScadaFiles(taskId: string, files: DiagnosticWorkerFile[]) {
   )
 }
 
-async function parseObserverFiles(taskId: string, files: DiagnosticWorkerFile[]) {
+async function parseObserverFiles(taskId: string, files: DiagnosticWorkerFile[], profileId?: ObserverProfileId) {
   const definitionCandidates: ObserverDefinitionCandidate[] = []
   const devFiles = files.filter((entry) => entry.kind === 'observer-device-definition')
   const fltFiles = files.filter((entry) => entry.kind === 'observer-fault' && entry.file.size > 0)
@@ -189,21 +191,59 @@ async function parseObserverFiles(taskId: string, files: DiagnosticWorkerFile[])
     try {
       const bytes = await item.file.arrayBuffer()
       const header = parseObserverFaultHeader(bytes)
+      const builtIn = resolveObserverProfile(profileId, header.deviceId)
+      const builtInDefinition = builtIn.profile?.definitions.get(header.deviceId)
       const strictDefinition = definitions.get(header.deviceId)
-      const resolution = strictDefinition
+      const uploadedResolution = strictDefinition
         ? { definition: strictDefinition, candidates: [strictDefinition] }
         : selectObserverDefinitionForChannels(definitionCandidates, header.deviceId, header.channelAddresses)
-      const record = parseObserverFault(bytes, item.relativePath, resolution.definition)
-      if (!resolution.definition && resolution.reason) {
+      // Once the operator explicitly chooses a profile, never fall back to an
+      // uploaded definition from another generation. Without a profile, an
+      // uploaded .dev remains an advanced compatibility path only.
+      const definition = profileId
+        ? builtInDefinition
+        : builtInDefinition ?? uploadedResolution.definition
+      const resolutionReason = builtInDefinition ? undefined : builtIn.reason ?? uploadedResolution.reason
+      const record = parseObserverFault(bytes, item.relativePath, definition)
+      if (builtIn.profile) {
+        record.observerProfileId = builtIn.profile.id
+        record.observerProfileName = builtIn.profile.label
+        record.observerVersion = builtIn.profile.observerVersion
+        record.faultManual = builtIn.profile.manual
+      } else {
+        record.observerProfileName = '未选择'
+        record.observerVersion = '未确认'
+      }
+      if (builtInDefinition) {
+        const uploadedForDevice = definitionCandidates.filter((candidate) => candidate.definition.id === header.deviceId)
+        if (uploadedForDevice.length) {
+          const verification = selectObserverDefinitionForChannels(
+            [{
+              definition: builtInDefinition,
+              contentHash: builtIn.profile?.definitionHashes.get(header.deviceId),
+            }, ...uploadedForDevice],
+            header.deviceId,
+            header.channelAddresses,
+          )
+          if (!verification.definition && verification.reason) {
+            record.qualities.push({
+              code: 'definition-mismatch',
+              severity: 'warning',
+              message: `额外上传的 .dev 与所选内置档案在本录波通道上不一致；仍按所选内置档案解码。${verification.reason}`,
+            })
+          }
+        }
+      }
+      if (!definition && resolutionReason) {
         const alreadyMissing = record.qualities.some((quality) => quality.code === 'definition-missing')
         if (!alreadyMissing) {
-          record.qualities.push({ code: 'definition-missing', severity: 'warning', message: resolution.reason })
-        } else if (resolution.reason !== `缺少 ${header.deviceId}.dev 设备定义。`) {
-          record.qualities.push({ code: 'definition-mismatch', severity: 'warning', message: resolution.reason })
+          record.qualities.push({ code: 'definition-missing', severity: 'warning', message: resolutionReason })
+        } else if (resolutionReason !== `缺少 ${header.deviceId}.dev 设备定义。`) {
+          record.qualities.push({ code: 'definition-mismatch', severity: 'warning', message: resolutionReason })
         }
       }
       records.push(record)
-      if (resolution.definition) parsedPaths.add(resolution.definition.fileName)
+      if (uploadedResolution.definition) parsedPaths.add(uploadedResolution.definition.fileName)
       parsedPaths.add(item.relativePath)
     } catch (reason) {
       errors.push(parsingError(item.relativePath, item.file.name, reason))
@@ -326,7 +366,7 @@ worker.addEventListener('message', (event: MessageEvent<DiagnosticWorkerRequest>
   const run = request.type === 'inspect'
     ? inspectFiles(request.taskId, request.files)
     : request.type === 'parse-observer'
-      ? parseObserverFiles(request.taskId, request.files)
+      ? parseObserverFiles(request.taskId, request.files, request.profileId)
       : request.type === 'parse-bachmann'
         ? parseBachmannFiles(request.taskId, request.files)
         : request.type === 'parse-scada'

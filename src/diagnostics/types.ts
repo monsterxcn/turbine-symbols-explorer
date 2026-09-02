@@ -66,7 +66,9 @@ export interface DiagnosticSource {
   deviceVersion?: string
   /** 由文件名或文件头识别的 Observer 设备 ID；未解析时为空，不能与任意 .dev 视为匹配。 */
   observerDeviceId?: string
-  /** .flt 解析后才可确认；false 时必须提示补充/更换严格匹配的 .dev。 */
+  /** 已选择或由唯一 V3.20 设备 ID 自动确认的内置 Observer/手册档案。 */
+  observerProfileId?: string
+  /** .flt 解析后才可确认；false 时必须提示选择/更换匹配的内置设备档案。 */
   observerDefinitionMatched?: boolean
   /**
    * 同设备 ID 的 .dev 已匹配时，仍可能没有覆盖录波中的每个地址。未映射通道

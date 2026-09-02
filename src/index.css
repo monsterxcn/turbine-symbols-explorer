@@ -4858,6 +4858,18 @@ h4.md-h {
 .diag-empty b { color: var(--md-on-surface); font-size: 17px; }
 .diag-empty span { max-width: 560px; line-height: 1.7; font-size: 13px; }
 
+.diag-observer-profile { min-height: 82px; padding: 13px 18px; border: 1px solid var(--md-outline-variant); border-radius: var(--radius-l); background: var(--md-surface-container); box-shadow: var(--md-shadow-1); display: grid; grid-template-columns: minmax(180px, .7fr) minmax(280px, 1fr) minmax(280px, 1.2fr); align-items: center; gap: 14px; }
+.diag-observer-profile.needs-selection { border-color: color-mix(in srgb, var(--md-error) 45%, var(--md-outline-variant)); }
+.diag-observer-profile > div:first-child,
+.diag-observer-profile-detail { min-width: 0; display: grid; gap: 3px; }
+.diag-observer-profile > div:first-child span,
+.diag-observer-profile-detail span,
+.diag-observer-profile-detail small { color: var(--md-on-surface-variant); font-size: 10px; line-height: 1.4; }
+.diag-observer-profile > label { min-width: 0; display: grid; gap: 5px; color: var(--md-on-surface-variant); font-size: 10px; }
+.diag-observer-profile select { width: 100%; min-width: 0; height: 38px; padding: 0 10px; border: 1px solid var(--md-outline-variant); border-radius: var(--radius-s); background: var(--md-surface-container-lowest); color: var(--md-on-surface); font: inherit; }
+.diag-observer-profile select:focus { border-color: var(--md-primary); outline: 2px solid color-mix(in srgb, var(--md-primary) 22%, transparent); }
+.diag-observer-profile-detail { padding: 9px 11px; border-radius: var(--radius-s); background: var(--md-surface-container-low); }
+
 .diag-worker-status { min-height: 58px; padding: 10px 14px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 280px) auto; align-items: center; gap: 12px; border: 1px solid var(--md-outline-variant); border-radius: var(--radius-m); background: var(--md-surface-container); }
 .diag-worker-status > div { min-width: 0; display: grid; gap: 2px; }
 .diag-worker-status b { font-size: 12px; }
@@ -5508,6 +5520,8 @@ h4.md-h {
 .history-boundary { margin: 0; padding: 0 18px 13px; color: var(--md-on-surface-variant); font-size: 9.5px; }
 
 @media (max-width: 900px) {
+  .diag-observer-profile { grid-template-columns: 1fr 1fr; }
+  .diag-observer-profile-detail { grid-column: 1 / -1; }
   .diag-fault-meta { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .diag-scada-signals > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .diag-requests dl { grid-template-columns: 1fr; }
@@ -5521,6 +5535,8 @@ h4.md-h {
 }
 
 @media (max-width: 700px) {
+  .diag-observer-profile { grid-template-columns: 1fr; padding: 13px; }
+  .diag-observer-profile-detail { grid-column: auto; }
   .diag-layout { width: calc(100% - 20px); gap: 12px; }
   .diag-drop { min-height: 180px; padding: 18px; flex-direction: column; text-align: center; }
   .diag-drop > div:first-of-type { flex: none; }

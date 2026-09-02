@@ -1,4 +1,5 @@
 import type { ObserverFaultRecord } from './observer'
+import type { ObserverProfileId } from './observerProfileCatalog'
 import type {
   BachmannAlarmFile,
   BachmannNumericFile,
@@ -31,7 +32,7 @@ export interface DiagnosticFileIssue {
 
 export type DiagnosticWorkerRequest =
   | { type: 'inspect'; taskId: string; files: DiagnosticWorkerFile[] }
-  | { type: 'parse-observer'; taskId: string; files: DiagnosticWorkerFile[] }
+  | { type: 'parse-observer'; taskId: string; profileId?: ObserverProfileId; files: DiagnosticWorkerFile[] }
   | { type: 'parse-bachmann'; taskId: string; files: DiagnosticWorkerFile[] }
   | { type: 'parse-scada'; taskId: string; files: DiagnosticWorkerFile[] }
   | { type: 'parse-history'; taskId: string; files: DiagnosticWorkerFile[] }

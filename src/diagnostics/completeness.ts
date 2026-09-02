@@ -1,4 +1,3 @@
-import { observerDefinitionIdFromName } from './fileRecognition'
 import type {
   AcquisitionRequest,
   CaseReadiness,
@@ -101,20 +100,17 @@ export function assessCaseReadiness(sources: DiagnosticSource[]): CaseReadiness 
   const hasPitch = has('bachmann-pitch')
   const hasSymbols = has('bachmann-symbols')
   const hasFlt = has('observer-fault')
-  const hasDev = has('observer-device-definition')
-  const receivedDev = receivedCounts.has('observer-device-definition')
   const hasHistory = has('history-export', 'history-cache')
   const fltSources = usable.filter((source) => source.kind === 'observer-fault')
-  const devSources = usable.filter((source) => source.kind === 'observer-device-definition')
-  const definitionStatusKnown = fltSources.length > 0 && fltSources.every((source) => source.observerDefinitionMatched != null)
-  const missingStrictDefinitions = fltSources.filter((source) => {
-    if (source.observerDefinitionMatched != null) return !source.observerDefinitionMatched
-    const hintedId = source.observerDeviceId
-    return hintedId != null && !devSources.some((definition) =>
-      definition.observerDeviceId === hintedId || observerDefinitionIdFromName(definition.name) === hintedId,
-    ) || hintedId == null && devSources.length !== 1
-  })
+  const missingStrictDefinitions = fltSources.filter((source) => source.observerDefinitionMatched === false)
+  const missingProfiles = fltSources.filter((source) => !source.observerProfileId)
   const hasStrictDev = hasFlt && missingStrictDefinitions.length === 0
+  const hasObserverProfile = hasFlt && missingProfiles.length === 0
+  // Backward-compatible handling for programmatic callers that still provide a
+  // verified .dev without an Observer profile. The UI always prefers profiles.
+  const legacyUploadedDefinition = has('observer-device-definition') &&
+    fltSources.every((source) => source.observerDeviceId == null)
+  const effectiveObserverProfile = hasObserverProfile || legacyUploadedDefinition
   const partiallyMappedFlt = fltSources.filter((source) =>
     source.observerDefinitionMatched && (source.observerUnmappedChannelCount ?? 0) > 0,
   )
@@ -127,9 +123,9 @@ export function assessCaseReadiness(sources: DiagnosticSource[]): CaseReadiness 
   if (hasAlarm) capabilities.push('可以按时间识别首发报警并区分后续连锁报警。')
   if (hasState) capabilities.push('可以核对故障前后控制器和子系统的状态变化。')
   if (hasPitch) capabilities.push('可以比较三支桨叶的动作、跟随误差和变桨相关信号。')
-  if (hasFlt && hasStrictDev) {
+  if (hasFlt && hasStrictDev && effectiveObserverProfile) {
     capabilities.push(partiallyMappedFlt.length
-      ? `可以还原已由严格匹配 .dev 定义的变频器录波通道、工程值和触发点；另有 ${unmappedChannelCount} 个通道仅保留原始地址和值。`
+      ? `可以按当前内置设备档案（或已由严格匹配 .dev 定义）还原变频器录波通道、工程值和触发点；另有 ${unmappedChannelCount} 个通道仅保留原始地址和值。`
       : '可以还原变频器内部录波通道、工程值和触发点。')
   }
   else if (hasFlt) capabilities.push('可以读取录波文件头和原始地址，但不能可靠命名通道或换算单位。')
@@ -191,24 +187,22 @@ export function assessCaseReadiness(sources: DiagnosticSource[]): CaseReadiness 
       'high',
     ))
   }
-  if (hasFlt && !hasStrictDev) {
-    const definitionGap = hasDev
-      ? definitionStatusKnown
-        ? '已有 .dev，但至少一份未与对应 .flt 的设备 ID 严格匹配。'
-        : '已有 .dev，但仅凭文件名尚未能证明它与每份 .flt 的文件头设备 ID 严格匹配。'
-      : receivedDev
-        ? '已收到 .dev，但设备定义解析失败或内容重复，当前没有可用于匹配的定义。'
-        : '没有提供任何 .dev 设备定义。'
+  if (hasFlt && (!hasStrictDev || !effectiveObserverProfile)) {
+    const definitionGap = receivedCounts.has('observer-device-definition') && !has('observer-device-definition')
+      ? '已收到 .dev，但设备定义尚未成功解析；'
+      : missingProfiles.length
+        ? '至少一份录波尚未选择对应的现场设备档案；V2.0 文件头不能区分 V2.3.1b 与 V2.4.1，或已有定义未与对应录波严格匹配。'
+      : '所选内置档案未覆盖至少一份录波的设备 ID，不能跨代套用通道定义。'
     requests.push(request(
       'need-observer-dev',
-      '补充匹配的 Observer .dev 设备定义',
+      '确认 Observer / 变频器现场档案',
       '已有 .flt 故障录波',
       '可以读取设备 ID、故障码、时间、采样参数和原始地址。',
-      definitionGap + ' 因此无法可靠解释通道名、数据类型、比例和单位。',
-      '从打开该录波的 Observer 版本 devices 目录取得同 ID 的 .dev 文件。',
-      ['与文件头一致的 afe/inu 设备定义'],
-      '与录波设备 ID 和软件代次严格一致',
-      '用于把原始地址和值还原成可诊断的电压、电流、母线和转速波形。',
+      definitionGap + ' 当前不会猜测通道名、比例、单位或套用其他版本故障手册。',
+      '在诊断页“Observer / 变频器档案”中选择现场对应的三代、二代技改或新变频器档案；无需上传 .dev（devices 目录仅用于高级校验）。',
+      ['现场变频器代次', 'Observer 软件版本', '对应故障排查手册版本'],
+      '必须与产生录波的现场设备和软件版本一致',
+      '同步启用正确的内置通道定义和版本化故障码排查手册。',
       'high',
     ))
   }
@@ -216,11 +210,11 @@ export function assessCaseReadiness(sources: DiagnosticSource[]): CaseReadiness 
     requests.push(request(
       'need-observer-channel-coverage',
       '核对 Observer 定义中的未映射录波地址',
-      `已有严格匹配设备 ID 的 .dev，${unmappedChannelCount} 个录波通道仍未找到定义。`,
+      `已选择内置 Observer 档案，${unmappedChannelCount} 个录波通道仍未找到定义。`,
       '可以分析已映射通道的工程值和触发点。',
       '未映射通道只能显示原始地址和值，不能猜测其名称、比例或单位。',
-      '从同一 Observer 版本的 devices 目录确认该设备的完整 .dev，并核对录波头地址。',
-      ['录波头中未映射的地址', '同设备 ID、同软件代次的 .dev'],
+      '先核对当前档案是否与现场代次一致；必要时可额外上传同版本 .dev 做一致性校验，并核对录波头地址。',
+      ['录波头中未映射的地址', '当前内置档案版本'],
       '与当前 .flt 同一设备、同一软件代次',
       '补齐后可把未映射的原始通道纳入波形和报告；若仍无定义，应继续保持原始值展示。',
       'medium',
@@ -242,7 +236,7 @@ export function assessCaseReadiness(sources: DiagnosticSource[]): CaseReadiness 
   }
 
   const highGaps = requests.filter((item) => item.impact === 'high').length
-  const evidenceFamilies = [hasScada, hasAlarm, hasState, hasFlt && hasStrictDev, hasHistory].filter(Boolean).length
+  const evidenceFamilies = [hasScada, hasAlarm, hasState, hasFlt && hasStrictDev && effectiveObserverProfile, hasHistory].filter(Boolean).length
   let confidence: CaseReadiness['confidence'] = 'very-low'
   if (evidenceFamilies >= 4 && highGaps === 0) confidence = 'high'
   else if (evidenceFamilies >= 2 && highGaps <= 1) confidence = 'medium'

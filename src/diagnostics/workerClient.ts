@@ -1,4 +1,5 @@
 import type { ObserverFaultRecord } from './observer'
+import type { ObserverProfileId } from './observerProfileCatalog'
 import type { DiagnosticSource } from './types'
 import type {
   DiagnosticWorkerFile,
@@ -93,12 +94,13 @@ export function inspectDiagnosticFiles(
 
 export function parseObserverInWorker(
   files: DiagnosticWorkerFile[],
+  profileId?: ObserverProfileId,
   onProgress?: (progress: DiagnosticProgress) => void,
   signal?: AbortSignal,
 ): Promise<ObserverWorkerResult> {
   const id = taskId('observer')
   return runWorker(
-    { type: 'parse-observer', taskId: id, files },
+    { type: 'parse-observer', taskId: id, profileId, files },
     'observer-result',
     (message) => message.type === 'observer-result'
       ? { records: message.records, parsedPaths: message.parsedPaths, errors: message.errors }

@@ -41,7 +41,8 @@ import { groupDiagnosticSources, pathBelongsToCase, sourceIdsToClearCase, type D
 import { wallClockMilliseconds } from '../diagnostics/timeline'
 import { useKnowledge } from '../lib/KnowledgeContextStore'
 import { completeDiagnosticTask, invalidateDiagnosticTask, isCurrentDiagnosticTask } from '../diagnostics/taskGuard'
-import { lookupObserverFaultCode } from '../diagnostics/faultCodeCatalog'
+import { lookupObserverFaultCodeForProfile } from '../diagnostics/faultCodeCatalog'
+import { OBSERVER_PROFILE_CATALOG, type ObserverProfileId } from '../diagnostics/observerProfileCatalog'
 
 const MAX_TIMELINE_EXPANDED_MEASUREMENTS = 20_000
 const MAX_TIMELINE_EXPANDED_MEASUREMENTS_TOTAL = 20_000
@@ -99,7 +100,7 @@ function workerFiles(imported: ImportedFile[]) {
     }))
 }
 
-function useObserverImport(imported: ImportedFile[]) {
+function useObserverImport(imported: ImportedFile[], profileId?: ObserverProfileId) {
   const [records, setRecords] = useState<ObserverFaultRecord[]>([])
   const [parsedPaths, setParsedPaths] = useState<string[]>([])
   const [errors, setErrors] = useState<DiagnosticFileIssue[]>([])
@@ -128,7 +129,7 @@ function useObserverImport(imported: ImportedFile[]) {
     setCancelled(false)
     setParsing(true)
     setProgress({ stage: 'definition', completed: 0, total: imported.length, fileName: '' })
-    void parseObserverInWorker(workerFiles(imported), setProgress, controller.signal).then((result) => {
+    void parseObserverInWorker(workerFiles(imported), profileId, setProgress, controller.signal).then((result) => {
       if (!completeDiagnosticTask(controllerRef, controller)) return
       setRecords(result.records)
       setParsedPaths(result.parsedPaths)
@@ -146,7 +147,7 @@ function useObserverImport(imported: ImportedFile[]) {
     return () => {
       invalidateDiagnosticTask(controllerRef, controller)
     }
-  }, [attempt, imported])
+  }, [attempt, imported, profileId])
   const cancel = () => {
     const controller = controllerRef.current
     if (!controller) return
@@ -364,7 +365,7 @@ function useHistoryImport(imported: ImportedFile[]) {
 
 function Waveform({ record }: { record: ObserverFaultRecord }) {
   const hasDefinitions = record.channels.some((channel) => channel.definition)
-  const faultCode = lookupObserverFaultCode(record.header.faultCode, record.header.side)
+  const faultCode = lookupObserverFaultCodeForProfile(record.header.faultCode, record.header.side, record.observerProfileId)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const dragRef = useRef<{ x: number; start: number; end: number } | null>(null)
   const [visible, setVisible] = useState(() => new Set(record.channels.slice(0, 4).map((channel) => channel.index)))
@@ -502,6 +503,8 @@ function Waveform({ record }: { record: ObserverFaultRecord }) {
         </div>
       </div>
       <div className="diag-fault-meta">
+        <span><small>当前档案</small><b>{record.observerProfileName || '未选择'}</b></span>
+        <span><small>Observer</small><b>{record.observerVersion || '版本未确认'}</b></span>
         <span><small>设备</small><b>{record.header.deviceId} · {record.header.side === 'grid' ? '网侧' : '机侧'}</b></span>
         <span><small>故障码</small><b>{record.header.faultCodeHex}</b></span>
         <span><small>时间</small><b>{record.header.timestamp.replace('T', ' ')}</b></span>
@@ -512,12 +515,14 @@ function Waveform({ record }: { record: ObserverFaultRecord }) {
       <div className={`diag-fault-code-reference ${faultCode ? 'covered' : 'uncovered'}`}>
         <div className="diag-fault-code-title">
           <b>{record.header.faultCodeHex} · 十进制 {record.header.faultCode}</b>
-          <span>{faultCode ? faultCode.name : '本地故障码目录未覆盖'}</span>
+          <span>{faultCode ? faultCode.name : record.observerProfileId ? '当前档案手册未覆盖' : '尚未选择对应故障手册'}</span>
         </div>
         {faultCode ? <>
           <p><strong>手册排查入口：</strong>{faultCode.troubleshooting}</p>
           <small>出处：{faultCode.source}，{faultCode.locator}。仅手册释义，非当前根因结论；请核对设备型号、软件版本和现场配置。</small>
-        </> : <p>当前本地资料没有该设备侧别和故障码的可核对条目，未生成通用排查建议。请补充与设备 ID、软件大版本相符的厂家故障手册。</p>}
+        </> : <p>{record.observerProfileId
+          ? '当前档案对应手册未覆盖该代码，未生成替代建议。'
+          : '尚未选择与现场设备匹配的 Observer/变频器档案，因此不会套用任何版本的故障手册。'}</p>}
       </div>
       {record.qualities.map((quality) => <p className={`diag-inline-note ${quality.severity}`} key={quality.message}>{quality.message}</p>)}
       <div className="diag-wave-tools" aria-label="波形视图控制">
@@ -627,6 +632,7 @@ function Waveform({ record }: { record: ObserverFaultRecord }) {
 
 export function DiagnosticsPage() {
   const [imported, setImported] = useState<ImportedFile[]>([])
+  const [observerProfileId, setObserverProfileId] = useState<ObserverProfileId | ''>('')
   const [dragging, setDragging] = useState(false)
   const [importing, setImporting] = useState(false)
   const [importProgress, setImportProgress] = useState<DiagnosticProgress>()
@@ -644,7 +650,7 @@ export function DiagnosticsPage() {
     cancelled: observerCancelled,
     cancel: cancelObserver,
     retry: retryObserver,
-  } = useObserverImport(imported)
+  } = useObserverImport(imported, observerProfileId || undefined)
   const {
     result: bachmannResult,
     parsing: bachmannParsing,
@@ -676,6 +682,13 @@ export function DiagnosticsPage() {
   const [activeCaseId, setActiveCaseId] = useState('')
   const { setSnapshot } = useDiagnosticCase()
   const { index: knowledgeIndex } = useKnowledge()
+  const selectedObserverProfile = OBSERVER_PROFILE_CATALOG.find((profile) => profile.id === observerProfileId)
+  const resolvedObserverProfile = selectedObserverProfile ?? OBSERVER_PROFILE_CATALOG.find((profile) =>
+    records.some((record) => record.observerProfileId === profile.id),
+  )
+  const needsV2Profile = !observerProfileId && records.some((record) =>
+    /^(afe|inu)_v2\.0$/i.test(record.header.deviceId) && !record.observerProfileId,
+  )
   const parsedPaths = useMemo(() => new Set([
     ...observerParsedPaths,
     ...bachmannResult.parsedPaths,
@@ -819,6 +832,7 @@ export function DiagnosticsPage() {
     return {
       ...source,
       observerDeviceId: record.header.deviceId,
+      observerProfileId: record.observerProfileId,
       observerDefinitionMatched: !definitionProblem,
       observerUnmappedChannelCount: record.channels.filter((channel) => !channel.definition).length,
     }
@@ -983,6 +997,36 @@ export function DiagnosticsPage() {
           <input ref={fileRef} hidden type="file" multiple onChange={(event) => { void addFiles([...(event.target.files || [])]); event.target.value = '' }} />
           <input ref={folderRef} hidden type="file" multiple {...({ webkitdirectory: '', directory: '' } as Record<string, string>)} onChange={(event) => { void addFiles([...(event.target.files || [])]); event.target.value = '' }} />
         </section>
+        <section className={`diag-observer-profile ${needsV2Profile ? 'needs-selection' : ''}`}>
+          <div>
+            <b>Observer / 变频器档案</b>
+            <span>通道定义与故障手册同步切换</span>
+          </div>
+          <label>
+            <span>现场设备</span>
+            <select
+              aria-label="选择 Observer 和变频器档案"
+              value={observerProfileId}
+              onChange={(event) => setObserverProfileId(event.target.value as ObserverProfileId | '')}
+            >
+              <option value="">自动识别（V2.0 需要人工选择）</option>
+              {OBSERVER_PROFILE_CATALOG.map((profile) => <option value={profile.id} key={profile.id}>
+                {profile.label} · {profile.observerVersion}
+              </option>)}
+            </select>
+          </label>
+          <div className="diag-observer-profile-detail">
+            {resolvedObserverProfile ? <>
+              <b>{resolvedObserverProfile.label}</b>
+              <span>{resolvedObserverProfile.observerVersion}</span>
+              <small>{resolvedObserverProfile.manual}</small>
+            </> : <>
+              <b>{needsV2Profile ? '请确认 V2.0 现场设备代次' : '等待 Observer 录波'}</b>
+              <span>{needsV2Profile ? 'V2.3.1b 与 V2.4.1 文件头相同，不能自动判断。' : 'V3.20 录波会自动采用新变频器档案。'}</span>
+              <small>用户无需再单独上传 .dev；额外 .dev 只用于一致性校验。</small>
+            </>}
+          </div>
+        </section>
         {(importing || importError || importNotice) && <section className={`diag-worker-status ${importError ? 'error' : ''}`} aria-live="polite">
           <div><b>{importError ? '导入未完成' : importNotice ? '导入已取消' : '正在本地整理案例'}</b><span>{importError || importNotice || progressText(importProgress)}</span></div>
           {importing && <><progress max={Math.max(1, importProgress?.total || 1)} value={importProgress?.completed || 0} /><button onClick={cancelCurrentImport}>取消</button></>}
@@ -995,7 +1039,7 @@ export function DiagnosticsPage() {
         />}
 
         {imported.length === 0 ? (
-          <div className="diag-empty"><IconWaveform size={38} /><b>先建立一个故障案例</b><span>可同时放入 SCADA CSV、巴赫曼日志、symbols、Observer .flt/.dev 和历史趋势文件。系统会先检查资料完整性，再开始诊断。</span></div>
+          <div className="diag-empty"><IconWaveform size={38} /><b>先建立一个故障案例</b><span>可同时放入 SCADA CSV、巴赫曼日志、symbols、Observer .flt 和历史趋势文件。Observer 设备定义已内置，系统会先检查资料完整性，再开始诊断。</span></div>
         ) : (
           <>
             <section className="diag-readiness">

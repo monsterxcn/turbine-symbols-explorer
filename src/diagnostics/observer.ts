@@ -1,4 +1,5 @@
 import type { DiagnosticQuality } from './types'
+import type { ObserverProfileId } from './observerProfileCatalog'
 
 export type ObserverValueType = 'signed' | 'unsigned' | 'float' | 'bit'
 
@@ -79,6 +80,11 @@ export interface ObserverChannel {
 export interface ObserverFaultRecord {
   fileName: string
   turbine?: string
+  /** 内置定义与故障手册必须来自同一现场设备档案。 */
+  observerProfileId?: ObserverProfileId
+  observerProfileName?: string
+  observerVersion?: string
+  faultManual?: string
   /** 实际用于工程值换算的 .dev 来源；没有严格匹配定义时为空。 */
   definitionFileName?: string
   header: ObserverFaultHeader
@@ -608,6 +614,11 @@ export function observerFaultJson(record: ObserverFaultRecord): string {
   return JSON.stringify({
     fileName: record.fileName,
     turbine: record.turbine,
+    observerProfileId: record.observerProfileId,
+    observerProfileName: record.observerProfileName,
+    observerVersion: record.observerVersion,
+    faultManual: record.faultManual,
+    definitionFileName: record.definitionFileName,
     header: { ...record.header, timestampDate: record.header.timestampDate.toISOString() },
     qualities: record.qualities,
     channels: record.channels.map((channel) => ({

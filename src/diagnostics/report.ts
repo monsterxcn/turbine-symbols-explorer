@@ -9,7 +9,7 @@ import {
   type FastFoolsQliFile,
 } from './history'
 import type { ObserverFaultRecord } from './observer'
-import { lookupObserverFaultCode } from './faultCodeCatalog'
+import { lookupObserverFaultCodeForProfile } from './faultCodeCatalog'
 import { knowledgeCitation, searchKnowledge, type KnowledgeChunk, type KnowledgeIndex } from '../lib/knowledge'
 import {
   historySourceSummaries,
@@ -207,7 +207,7 @@ function observerFaultCodeFinding(records: ObserverFaultRecord[]): DiagnosticRep
   }
   const entries = [...distinct.values()].map((record) => ({
     record,
-    catalog: lookupObserverFaultCode(record.header.faultCode, record.header.side),
+    catalog: lookupObserverFaultCodeForProfile(record.header.faultCode, record.header.side, record.observerProfileId),
   }))
   const covered = entries.filter((entry) => entry.catalog)
   const uncovered = entries.filter((entry) => !entry.catalog)
@@ -215,14 +215,14 @@ function observerFaultCodeFinding(records: ObserverFaultRecord[]): DiagnosticRep
     id: 'observer-fault-code-reference',
     title: '变流器故障码手册释义',
     conclusion: covered.length
-      ? `已为 ${covered.length} 个录波故障码匹配本地龙源变流器手册；${uncovered.length ? `${uncovered.length} 个代码未被当前目录覆盖，未生成替代解释。` : '以下内容是手册释义和排查入口，不是当前故障根因结论。'}`
+      ? `已按当前 Observer/设备档案为 ${covered.length} 个录波故障码匹配对应版本手册；${uncovered.length ? `${uncovered.length} 个代码未被当前目录覆盖，未生成替代解释。` : '以下内容是手册释义和排查入口，不是当前故障根因结论。'}`
       : `当前录波的 ${uncovered.length} 个故障码未被本地目录覆盖；未生成通用或猜测性的排查建议。`,
     confidence: 'low',
     evidence: entries.map(({ record, catalog }) => catalog
       ? sourceEvidence(
         record.fileName,
         `文件头故障码 ${record.header.faultCodeHex}；手册：${catalog.locator}`,
-        `${record.header.side === 'grid' ? '网侧' : '机侧'} ${record.header.faultCodeHex}（十进制 ${catalog.decimal}）：${catalog.name}。手册排查：${catalog.troubleshooting}。出处：${catalog.source}，${catalog.locator}。`,
+        `${record.header.side === 'grid' ? '网侧' : '机侧'} ${record.header.faultCodeHex}（十进制 ${catalog.decimal}）：${catalog.name}。适用档案：${record.observerProfileName || '未选择'}；手册排查：${catalog.troubleshooting}。出处：${catalog.source}，${catalog.locator}。`,
         'maintenance-source',
         record.header.timestamp,
       )
@@ -235,7 +235,7 @@ function observerFaultCodeFinding(records: ObserverFaultRecord[]): DiagnosticRep
       )),
     caveats: [
       '故障码表示变流器记录到的保护或状态，不单独证明首发故障、故障部位或器件损坏。',
-      ...(covered.length ? ['引用前必须核对当前风机的变流器型号、软件版本和现场配置是否适用手册版本。'] : []),
+      ...(covered.length ? ['引用前必须核对当前风机的变流器型号、软件版本和现场配置是否适用当前档案手册版本。'] : []),
       ...(uncovered.length ? ['未覆盖代码应回看与当前设备版本对应的厂家故障手册或 Observer 软件资料，不能按相近代码替代。'] : []),
     ],
     actions: [
