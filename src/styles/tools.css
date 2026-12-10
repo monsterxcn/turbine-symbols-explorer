@@ -87,6 +87,8 @@
   font-size: 13px;
 }
 
+.tool-error,
+.tool-notice,
 .flt-error,
 .flt-notice {
   margin: 0 0 10px;
@@ -96,16 +98,19 @@
   line-height: 1.6;
 }
 
+.tool-error,
 .flt-error {
   background: var(--md-error-container);
   color: var(--md-on-error-container);
 }
 
+.tool-notice,
 .flt-notice {
   background: var(--md-warn-container);
   color: var(--md-on-surface);
 }
 
+.tool-loading,
 .flt-loading,
 .flt-placeholder {
   padding: 40px 16px;

@@ -19,4 +19,11 @@ export const TOOLS: ToolMeta[] = [
     desc: '龙源变频器 FLT 故障录波查看，故障代码对照排查手册',
     meta: 'Observer FLT · 4 种型号 · 3 份手册',
   },
+  {
+    key: 'version-diff',
+    zh: '版本对比',
+    en: 'Version Diff',
+    desc: '比较两个程序表版本的变量、报警与状态转换差异',
+    meta: '内置或上传的 symbols 数据源',
+  },
 ]
