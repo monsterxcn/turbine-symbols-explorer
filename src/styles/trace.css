@@ -1,57 +1,4 @@
-/* ============ 溯源树 ============ */
-.trace-tree {
-  font-size: 12px;
-}
-
-.tt-node {
-  margin-top: 8px;
-}
-
-.tt-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.tt-toggle {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  color: var(--md-on-surface-variant);
-  transition:
-    transform 0.2s,
-    background 0.2s;
-  transform: rotate(-90deg);
-}
-
-.tt-toggle.open {
-  transform: rotate(0deg);
-}
-
-.tt-toggle:hover {
-  background: var(--md-surface-container-high);
-}
-
-.tt-leaf-dot {
-  flex: none;
-  width: 20px;
-  display: flex;
-  justify-content: center;
-}
-
-.tt-leaf-dot::after {
-  content: '';
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--md-outline);
-  align-self: center;
-}
-
+/* ============ 变量类型标签 / 溯源说明 ============ */
 .tt-kind {
   flex: none;
   font-size: 10px;
@@ -112,78 +59,6 @@
   }
 }
 
-/* 溯源节点：类型与变量名称合并为一个色彩容器，超宽省略+悬浮滚动 */
-.trace-link {
-  flex: 0 1 300px;
-  min-width: 0;
-  max-width: min(100%, 300px);
-  display: inline-flex;
-  align-items: stretch;
-  overflow: hidden;
-  border-radius: var(--radius-s);
-  border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
-  color: var(--md-on-surface-variant);
-  background: var(--md-surface-container-high);
-  text-align: left;
-  transition: filter 0.15s;
-}
-
-.trace-link:hover {
-  filter: brightness(1.06);
-}
-
-.trace-link .tt-kind {
-  display: flex;
-  align-items: center;
-  border-radius: 0;
-  background: color-mix(in srgb, currentColor 14%, transparent);
-  color: inherit;
-  padding: 5px 8px;
-}
-
-.trace-name {
-  min-width: 0;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 4px 9px;
-  color: var(--md-on-surface);
-}
-
-.trace-name .sl-zh {
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.trace-name .sl-en {
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  opacity: 0.75;
-}
-
-.trace-link.k-alarm { color: #c2185b; }
-.trace-link.k-param { color: var(--md-primary); }
-.trace-link.k-derived { color: #7c4dff; }
-.trace-link.k-calc,
-.trace-link.k-raw { color: #00796b; }
-.trace-link.k-state { color: #188038; }
-.trace-link.k-user { color: #b45309; }
-
-@media (prefers-color-scheme: dark) {
-:root:not([data-theme='light']) .trace-link.k-alarm { color: #f48fb1; }
-:root:not([data-theme='light']) .trace-link.k-derived { color: #b39dff; }
-:root:not([data-theme='light']) .trace-link.k-calc,
-:root:not([data-theme='light']) .trace-link.k-raw { color: #4dd0c4; }
-:root:not([data-theme='light']) .trace-link.k-state { color: #81c995; }
-:root:not([data-theme='light']) .trace-link.k-user { color: #fcad70; }
-}
-
-.trace-link .sl-zh.mono {
-  font-family: var(--font-mono);
-  font-size: 11px;
-}
-
 .ts-wrap {
   display: block;
   max-width: 100%;
@@ -204,10 +79,6 @@
   will-change: transform;
 }
 
-.tt-sub {
-  margin-left: 26px;
-}
-
 .tt-meta {
   display: inline-block;
   font-size: 10.5px;
@@ -219,12 +90,44 @@
   color: var(--md-error);
 }
 
-.tt-body {
-  margin-left: 9px;
-  padding-left: 14px;
-  border-left: 1.5px solid var(--md-outline-variant);
+/* ============ 信号溯源图（上游 → 报警，复用 params.css 中的因果图样式） ============ */
+.trace-flow.compact .impact-tree-wrap {
+  max-height: min(58vh, 540px);
+  padding: 6px 2px 6px;
 }
 
-.tt-expr {
-  margin-top: 6px;
+/* 汇合点 → 节点的短箭头，比汇入连线略实 */
+.trace-junction-edge {
+  opacity: 0.9;
+}
+
+/* 节点下方的定值 / 地址说明：单行省略，悬停或聚焦时展开全文 */
+.trace-flow-meta {
+  position: absolute;
+  z-index: 2;
+  height: 16px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 10px;
+  line-height: 16px;
+  color: var(--md-on-surface-variant);
+}
+
+.trace-flow-meta .tt-meta {
+  display: inline;
+  margin: 0;
+  font-size: 10px;
+}
+
+.trace-flow-meta:hover,
+.trace-flow-meta:focus-within {
+  z-index: 10;
+  height: auto;
+  white-space: normal;
+  padding: 3px 6px;
+  translate: -6px -3px;
+  border-radius: 6px;
+  background: var(--md-surface-container-high);
+  box-shadow: var(--md-shadow-2);
 }

@@ -467,9 +467,62 @@
   line-height: 1.5;
 }
 
-/* 当前变量到报警的因果树：SVG 连线 + HTML 变量徽标 */
+/* 因果图（报警影响路径 / 信号溯源共用）：SVG 连线 + HTML 变量徽标 */
 .impact-tree-shell {
   position: relative;
+}
+
+/* 全屏查看：portal 到 body 的遮罩层，层级低于对话框与表达式弹层（100） */
+.flow-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: flex;
+  padding: 24px;
+  background: color-mix(in srgb, #000 42%, transparent);
+  animation: flow-overlay-in 0.18s ease-out;
+}
+
+@keyframes flow-overlay-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.impact-tree-shell.expanded {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 10px;
+  border-radius: var(--radius-m);
+  background: var(--md-surface-container);
+  box-shadow: var(--md-shadow-3);
+}
+
+.impact-tree-shell.expanded .impact-tree-toolbar {
+  position: static;
+  margin: 0 0 8px auto;
+}
+
+.impact-tree-shell.expanded .impact-tree-wrap {
+  flex: 1;
+  max-height: none;
+}
+
+.flow-placeholder {
+  padding: 18px;
+  border: 1px dashed var(--md-outline-variant);
+  border-radius: var(--radius-s);
+  color: var(--md-on-surface-variant);
+  font-size: 12px;
+  text-align: center;
+}
+
+@media (max-width: 700px) {
+  .flow-overlay {
+    padding: 8px;
+  }
 }
 
 .impact-tree-toolbar {
@@ -522,9 +575,19 @@
   padding: 10px 6px 8px;
 }
 
+.impact-tree-wrap.panning {
+  cursor: grabbing;
+  user-select: none;
+}
+
 .impact-tree-stage {
   position: relative;
   min-width: 100%;
+  cursor: grab;
+}
+
+.impact-tree-wrap.panning .impact-tree-stage {
+  cursor: grabbing;
 }
 
 .impact-tree {

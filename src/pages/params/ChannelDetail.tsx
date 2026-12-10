@@ -4,7 +4,7 @@ import { CHANNEL_GROUPS, channelDescription, channelZh } from '../../lib/channel
 import { channelGroup, channelGroupPrefix } from '../../lib/channelTypes'
 import { buildAlarmImpact, buildTrace } from '../../lib/trace'
 import { goto } from '../../lib/router'
-import { TraceTree } from '../../components/TraceTree'
+import { TraceFlow } from '../../components/TraceFlow'
 import { ImpactTree } from '../../components/ImpactTree'
 import { detailRows } from './detailRows'
 
@@ -57,7 +57,10 @@ export function ChannelDetail({ doc, name, channel }: { doc: SymbolsDoc; name: s
       {alarmTrace && (
         <section className="param-relation-section">
           <h3>信号溯源 <span>Signal Trace</span></h3>
-          <TraceTree root={alarmTrace} doc={doc} />
+          {alarmTrace.children.length > 0 && (
+            <p className="relation-note">从上游输入与参数开始，向右逐级汇入，箭头最终指向当前报警；节点左侧圆点为该变量的计算表达式，悬停查看；可拖动、缩放或全屏查看。</p>
+          )}
+          <TraceFlow root={alarmTrace} doc={doc} />
         </section>
       )}
       {impact && impact.children.length > 0 && (
