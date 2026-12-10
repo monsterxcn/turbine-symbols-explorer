@@ -1,0 +1,88 @@
+/* ============ 小屏隐藏英文副标 ============ */
+@media (max-width: 899px) {
+  .page-head .ph-en,
+  .select-hint .sh-en,
+  .graph-hint .gh-en,
+  .page-head .ph-extra {
+    display: none;
+  }
+}
+
+/* ============ 双语描述 ============ */
+.ss-desc.zh {
+  color: var(--md-on-surface);
+  font-weight: 500;
+  margin-bottom: 3px;
+}
+
+/* ============ 表达式交互链接 ============ */
+.expr-link {
+  font-family: var(--font-mono);
+  font-size: inherit;
+  padding: 0 1px;
+  border-radius: 4px;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  word-break: break-all;
+}
+
+.expr-link:hover {
+  background: var(--md-primary-container);
+}
+
+.expr-link.k-param {
+  color: var(--md-primary);
+  font-weight: 600;
+}
+
+.expr-link.k-alarm {
+  color: #c2185b;
+}
+
+.expr-link.k-derived {
+  color: #7c4dff;
+}
+
+.expr-link.k-calc,
+.expr-link.k-raw {
+  color: #00796b;
+}
+
+.expr-link.k-state,
+.expr-link.k-stateconst {
+  color: #188038;
+}
+
+.expr-link.k-user {
+  color: #e8710a;
+}
+
+.expr-link.k-other {
+  color: inherit;
+}
+
+@media (prefers-color-scheme: dark) {
+:root:not([data-theme='light']) .expr-link.k-alarm {
+    color: #f48fb1;
+  }
+:root:not([data-theme='light']) .expr-link.k-derived {
+    color: #b39dff;
+  }
+:root:not([data-theme='light']) .expr-link.k-calc,
+:root:not([data-theme='light']) .expr-link.k-raw {
+    color: #4dd0c4;
+  }
+:root:not([data-theme='light']) .expr-link.k-state,
+:root:not([data-theme='light']) .expr-link.k-stateconst {
+    color: #81c995;
+  }
+:root:not([data-theme='light']) .expr-link.k-user {
+    color: #fcad70;
+  }
+}
+
+.expr-val {
+  color: var(--md-primary);
+  opacity: 0.85;
+  font-size: 0.92em;
+}

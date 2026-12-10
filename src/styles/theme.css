@@ -1,0 +1,110 @@
+/* ============ 强制主题（关于页色彩模式设置） ============ */
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+:root[data-theme='dark'] {
+    --md-primary: #a8c7fa;
+    --md-on-primary: #062e6f;
+    --md-primary-container: #0842a0;
+    --md-on-primary-container: #d3e3fd;
+    --md-surface: #131418;
+    --md-surface-container: #1e2025;
+    --md-surface-container-high: #282a30;
+    --md-on-surface: #e3e3e6;
+    --md-on-surface-variant: #a2a7ad;
+    --md-outline: #8e9299;
+    --md-outline-variant: #3c4045;
+    --md-error: #f2b8b5;
+    --md-error-container: #4e1d1a;
+    --md-on-error-container: #f9dedc;
+    --md-warn-container: #3d3320;
+    --md-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.5);
+    --md-shadow-2: 0 2px 6px 2px rgba(0, 0, 0, 0.45);
+    --md-shadow-3: 0 6px 18px 4px rgba(0, 0, 0, 0.5);
+    --alarm-level-rw: #8bcdd1;
+    --alarm-level-ri: #dfa8ba;
+    --alarm-level-rn: #ddd082;
+    --alarm-level-rw-bg: #213b3e;
+    --alarm-level-ri-bg: #432e36;
+    --alarm-level-rn-bg: #403c25;
+    --alarm-category-fault: #ffb4ab;
+    --alarm-category-fault-bg: #5c1b17;
+    --alarm-category-normal: #ffb86c;
+    --alarm-category-normal-bg: #4b2d0d;
+    --alarm-category-info: #8bcdd1;
+    --alarm-category-info-bg: #213b3e;
+    --alarm-category-reqstop: #c4c7c5;
+    --alarm-category-reqstop-bg: #35373b;
+  }
+
+:root[data-theme='dark'] .expr-link.k-alarm {
+    color: #f48fb1;
+  }
+:root[data-theme='dark'] .expr-link.k-derived {
+    color: #b39dff;
+  }
+:root[data-theme='dark'] .expr-link.k-calc,
+:root[data-theme='dark'] .expr-link.k-raw {
+    color: #4dd0c4;
+  }
+:root[data-theme='dark'] .expr-link.k-state,
+:root[data-theme='dark'] .expr-link.k-stateconst {
+    color: #81c995;
+  }
+:root[data-theme='dark'] .expr-link.k-user {
+    color: #fcad70;
+  }
+
+:root[data-theme='dark'] .avatar-fable5 { background: #382d41; }
+:root[data-theme='dark'] .cf-core { background: #c7a6da; }
+:root[data-theme='dark'] .cf-mark { border-left-color: #c7a6da; border-right-color: #c7a6da; }
+:root[data-theme='dark'] .avatar-ai { background: #213b3e; }
+:root[data-theme='dark'] .ai-core { background: #e8f6f6; }
+:root[data-theme='dark'] .avatar-chuxia { background: #263c2f; }
+:root[data-theme='dark'] .cx-sky { background: #244654; }
+:root[data-theme='dark'] .cx-hill { background: #69a77f; }
+
+:root[data-theme='dark'] .tt-kind.k-alarm {
+    color: #f48fb1;
+  }
+:root[data-theme='dark'] .tt-kind.k-derived {
+    color: #b39dff;
+  }
+:root[data-theme='dark'] .tt-kind.k-calc,
+:root[data-theme='dark'] .tt-kind.k-raw {
+    color: #4dd0c4;
+  }
+:root[data-theme='dark'] .tt-kind.k-state {
+    color: #81c995;
+  }
+:root[data-theme='dark'] .tt-kind.k-user {
+    color: #fcad70;
+  }
+
+:root[data-theme='dark'] .trace-link.k-alarm { color: #f48fb1; }
+:root[data-theme='dark'] .trace-link.k-derived { color: #b39dff; }
+:root[data-theme='dark'] .trace-link.k-calc,
+:root[data-theme='dark'] .trace-link.k-raw { color: #4dd0c4; }
+:root[data-theme='dark'] .trace-link.k-state { color: #81c995; }
+:root[data-theme='dark'] .trace-link.k-user { color: #fcad70; }
+
+:root[data-theme='dark'] .hardware-address .engineering-alternate {
+    color: #6bcbbb;
+  }
+
+:root[data-theme='dark'] .impact-node.k-alarm { color: #f48fb1; }
+:root[data-theme='dark'] .impact-node.k-derived { color: #b39dff; }
+:root[data-theme='dark'] .impact-node.k-calc,
+:root[data-theme='dark'] .impact-node.k-raw { color: #4dd0c4; }
+:root[data-theme='dark'] .impact-node.k-state { color: #81c995; }
+:root[data-theme='dark'] .impact-node.k-user { color: #fcad70; }
+:root[data-theme='dark'] .impact-companion.k-alarm { color: #f48fb1; }
+:root[data-theme='dark'] .impact-companion.k-derived { color: #b39dff; }
+:root[data-theme='dark'] .impact-companion.k-calc,
+:root[data-theme='dark'] .impact-companion.k-raw { color: #4dd0c4; }
+:root[data-theme='dark'] .impact-companion.k-state { color: #81c995; }
+:root[data-theme='dark'] .impact-companion.k-user { color: #fcad70; }

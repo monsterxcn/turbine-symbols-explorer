@@ -1,0 +1,101 @@
+/* ============ 页面通用 ============ */
+.page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.page-head {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 20px;
+}
+
+.page-head .ph-zh {
+  font-size: 20px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.page-head .ph-en {
+  font-size: 12px;
+  color: var(--md-on-surface-variant);
+}
+
+.page-head .ph-extra {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--md-on-surface-variant);
+  text-align: right;
+}
+
+/* 占位页 */
+.placeholder-body {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.placeholder-card {
+  text-align: center;
+  color: var(--md-on-surface-variant);
+  border: 1.5px dashed var(--md-outline-variant);
+  border-radius: var(--radius-l);
+  padding: 44px 52px;
+  max-width: 440px;
+}
+
+.placeholder-card .pc-icon {
+  opacity: 0.5;
+  margin-bottom: 12px;
+}
+
+.placeholder-card .pc-zh {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--md-on-surface);
+  margin: 0 0 4px;
+}
+
+.placeholder-card .pc-en {
+  font-size: 12px;
+  margin: 0 0 10px;
+}
+
+.placeholder-card .pc-note {
+  font-size: 12.5px;
+  line-height: 1.6;
+  margin: 0;
+}
+
+/* 全局加载/错误 */
+.center-note {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  color: var(--md-on-surface-variant);
+  padding: 24px;
+}
+
+.spinner {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 3px solid var(--md-outline-variant);
+  border-top-color: var(--md-primary);
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

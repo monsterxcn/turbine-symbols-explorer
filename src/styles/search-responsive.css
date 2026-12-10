@@ -1,0 +1,33 @@
+/* ============ 搜索页小屏适配 ============ */
+@media (max-width: 899px) {
+  .search-section h2 .en,
+  .search-more .en,
+  .search-summary .en,
+  .ai-panel-title .en,
+  .search-empty .se-en {
+    display: none;
+  }
+}
+
+@media (max-width: 700px) {
+  .search-hero {
+    padding-top: min(11vh, 110px);
+  }
+
+  .search-bar {
+    padding: 9px 15px;
+  }
+
+  .ai-ask b {
+    max-width: 170px;
+  }
+
+  .sr-context {
+    display: none;
+  }
+
+  .sr-title {
+    flex-wrap: wrap;
+    gap: 2px 8px;
+  }
+}

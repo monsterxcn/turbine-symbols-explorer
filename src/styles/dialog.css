@@ -1,0 +1,241 @@
+/* ============ 对话框 ============ */
+.modal-scrim {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.42);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  z-index: 100;
+  animation: fadein 0.18s ease;
+}
+
+@keyframes fadein {
+  from {
+    opacity: 0;
+  }
+}
+
+.modal {
+  width: min(560px, 100%);
+  max-height: min(80dvh, 660px);
+  display: flex;
+  flex-direction: column;
+  background: var(--md-surface-container);
+  border-radius: var(--radius-l);
+  box-shadow: var(--md-shadow-3);
+  animation: pop 0.22s cubic-bezier(0.2, 0, 0, 1.2);
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.94);
+    opacity: 0;
+  }
+}
+
+.modal .modal-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 18px 8px;
+}
+
+.modal .modal-head h2 {
+  font-size: 16px;
+  margin: 0;
+  flex: 1;
+}
+
+.modal .modal-head .en {
+  display: block;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--md-on-surface-variant);
+}
+
+.modal .modal-body {
+  padding: 6px 18px 18px;
+  overflow-y: auto;
+}
+
+.source-item {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  text-align: left;
+  padding: 11px 12px;
+  border-radius: var(--radius-m);
+  border: 1px solid var(--md-outline-variant);
+  margin-bottom: 8px;
+  background: var(--md-surface);
+  transition:
+    border-color 0.2s,
+    background 0.2s;
+}
+
+.source-item:hover {
+  background: var(--md-surface-container-high);
+}
+
+.source-item.active {
+  border-color: var(--md-primary);
+  background: color-mix(in srgb, var(--md-primary-container) 42%, var(--md-surface));
+}
+
+.source-item .si-radio {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  border: 2px solid var(--md-outline);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.source-item.active .si-radio {
+  border-color: var(--md-primary);
+}
+
+.source-item.active .si-radio::after {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--md-primary);
+}
+
+.source-item .si-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.source-item .si-label {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.source-item .si-file {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--md-on-surface-variant);
+  word-break: break-all;
+}
+
+.source-item .si-tag {
+  flex: none;
+  font-size: 10.5px;
+  color: var(--md-primary);
+  border: 1px solid currentColor;
+  padding: 1.5px 7px;
+  border-radius: 999px;
+}
+
+.upload-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 22px;
+  margin-top: 12px;
+  border: 1.5px dashed var(--md-outline);
+  border-radius: var(--radius-m);
+  color: var(--md-on-surface-variant);
+  font-size: 12.5px;
+  text-align: center;
+  transition:
+    border-color 0.2s,
+    background 0.2s;
+  width: 100%;
+}
+
+.upload-zone:hover,
+.upload-zone.dragover {
+  border-color: var(--md-primary);
+  background: color-mix(in srgb, var(--md-primary-container) 24%, transparent);
+  color: var(--md-on-surface);
+}
+
+.warn-list {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-s);
+  background: var(--md-warn-container);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.warn-list ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.error-panel {
+  border-radius: var(--radius-m);
+  background: var(--md-error-container);
+  color: var(--md-on-error-container);
+  padding: 13px 15px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.error-panel h3 {
+  margin: 0 0 4px;
+  font-size: 14.5px;
+}
+
+.error-panel .ep-detail {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  opacity: 0.9;
+  word-break: break-all;
+  margin: 6px 0;
+}
+
+.error-panel .ep-hint {
+  font-weight: 600;
+  margin: 8px 0 2px;
+  font-size: 12.5px;
+}
+
+.error-panel ul {
+  margin: 2px 0 0;
+  padding-left: 18px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 600;
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+  transition: filter 0.15s;
+}
+
+.btn:hover {
+  filter: brightness(1.08);
+}
+
+.btn.text {
+  background: none;
+  color: var(--md-primary);
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 18px 16px;
+}
+
+/* FLIP 动画期间禁用卡片其他过渡，避免与 transform 冲突 */
+.machine-card.flipping {
+  transition: none !important;
+}
