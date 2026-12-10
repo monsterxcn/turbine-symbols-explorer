@@ -9,6 +9,7 @@ import { StateLogicPage } from './pages/StateLogicPage'
 import { AlarmLogicPage } from './pages/AlarmLogicPage'
 import { ParamsPage } from './pages/ParamsPage'
 import { SearchPage } from './pages/SearchPage'
+import { ToolsPage } from './pages/ToolsPage'
 import { AboutPage } from './pages/AboutPage'
 import { CreationStoryPage } from './pages/CreationStoryPage'
 
@@ -57,7 +58,10 @@ function Router() {
   }, [])
 
   let content
-  if (loading) {
+  if (route.page === 'tools') {
+    // 检修工具在本机处理用户自己的文件，不依赖 symbols 数据源是否加载完成
+    content = <ToolsPage params={route.segs} />
+  } else if (loading) {
     content = (
       <div className="center-note">
         <div className="spinner" aria-hidden />

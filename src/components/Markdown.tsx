@@ -1,7 +1,13 @@
 import { useMemo, type ReactNode } from 'react'
 import type { SymbolsDoc } from '../types'
-import { channelRouteSegments } from '../lib/channels'
-import { buildStateConstIndex, channelKind } from '../lib/trace'
+import {
+  CHANNEL_TOKEN_SOURCE,
+  channelHref,
+  resolveChannelRef,
+  stateConstIndex,
+  type StateConstIndex,
+} from '../lib/channelRefs'
+import { hrefFor } from '../lib/router'
 
 /**
  * AI 回复的轻量 Markdown 渲染（无依赖）：
@@ -10,31 +16,16 @@ import { buildStateConstIndex, channelKind } from '../lib/trace'
  * 以新标签页打开对应详情（保留搜索页当前对话不丢失）。
  */
 
-type StateConstIndex = Map<string, { machine: string; state: string }>
-
 /** 引用名 → 站内哈希链接（无法定位时返回 null） */
 function refHref(name: string, doc: SymbolsDoc, stateConsts: StateConstIndex): string | null {
-  const resolved = doc.channelIndex.has(name)
-    ? name
-    : (() => {
-        const norm = name.replace(/_(Get|Set)(?=[A-Z])/, '_')
-        return doc.channelIndex.has(norm) ? norm : null
-      })()
-  if (resolved) {
-    if (channelKind(resolved) === 'alarm') {
-      const category = doc.channelIndex.get(resolved)?.AlarmCategory || '未分类'
-      return `#/alarms/${encodeURIComponent(category)}/${encodeURIComponent(resolved)}`
-    }
-    const [prefix, channel] = channelRouteSegments(resolved)
-    return `#/params/${encodeURIComponent(prefix)}/${encodeURIComponent(channel)}`
-  }
+  const channel = resolveChannelRef(name, doc)
+  if (channel) return channelHref(channel, doc)
   const st = stateConsts.get(name)
-  if (st) return `#/states/${encodeURIComponent(st.machine)}/${encodeURIComponent(st.state)}`
-  return null
+  return st ? hrefFor('states', st.machine, st.state) : null
 }
 
 /** 候选引用：X_Yyy 通道（含 Get/Set 形式）或 CamelCase 状态常量 */
-const REF_RE = /[A-Z]{1,3}_[A-Za-z0-9_]+|[A-Z][a-z][A-Za-z0-9]*(?:[A-Z][A-Za-z0-9]*)+/g
+const REF_RE = new RegExp(`${CHANNEL_TOKEN_SOURCE}|[A-Z][a-z][A-Za-z0-9]*(?:[A-Z][A-Za-z0-9]*)+`, 'g')
 
 /** 将文本中的可定位引用替换为新标签页链接 */
 function linkify(text: string, doc: SymbolsDoc, stateConsts: StateConstIndex, keyBase: string): ReactNode[] {
@@ -148,7 +139,7 @@ function parseBlocks(text: string): Block[] {
 }
 
 export function Markdown({ text, doc }: { text: string; doc: SymbolsDoc }) {
-  const stateConsts = useMemo(() => buildStateConstIndex(doc), [doc])
+  const stateConsts = stateConstIndex(doc)
   const blocks = useMemo(() => parseBlocks(text), [text])
   return (
     <div className="md-body">

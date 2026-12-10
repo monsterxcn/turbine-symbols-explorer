@@ -2,8 +2,8 @@ import type { Channel, SymbolsDoc } from '../types'
 import { composeZh, descZh } from './zh'
 import { ALARM_ZH_OVERRIDE } from './alarmZhOverride'
 import { scadaChannelAliases, scadaChannelZh } from './translations'
+import { normalizeZh } from './terminology'
 
-const normalizeZh = (value: string): string => value.replaceAll('变流器', '变频器')
 
 export interface AlarmInfo {
   name: string

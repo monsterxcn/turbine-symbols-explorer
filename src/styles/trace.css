@@ -1,0 +1,133 @@
+/* ============ 变量类型标签 / 溯源说明 ============ */
+.tt-kind {
+  flex: none;
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-weight: 600;
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface-variant);
+}
+
+.tt-kind.k-alarm {
+  background: color-mix(in srgb, #c2185b 14%, transparent);
+  color: #c2185b;
+}
+
+.tt-kind.k-param {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.tt-kind.k-derived {
+  background: color-mix(in srgb, #7c4dff 13%, transparent);
+  color: #7c4dff;
+}
+
+.tt-kind.k-calc,
+.tt-kind.k-raw {
+  background: color-mix(in srgb, #00796b 13%, transparent);
+  color: #00796b;
+}
+
+.tt-kind.k-state {
+  background: color-mix(in srgb, #188038 13%, transparent);
+  color: #188038;
+}
+
+.tt-kind.k-user {
+  background: color-mix(in srgb, #e8710a 15%, transparent);
+  color: #b45309;
+}
+
+@media (prefers-color-scheme: dark) {
+:root:not([data-theme='light']) .tt-kind.k-alarm {
+    color: #f48fb1;
+  }
+:root:not([data-theme='light']) .tt-kind.k-derived {
+    color: #b39dff;
+  }
+:root:not([data-theme='light']) .tt-kind.k-calc,
+:root:not([data-theme='light']) .tt-kind.k-raw {
+    color: #4dd0c4;
+  }
+:root:not([data-theme='light']) .tt-kind.k-state {
+    color: #81c995;
+  }
+:root:not([data-theme='light']) .tt-kind.k-user {
+    color: #fcad70;
+  }
+}
+
+.ts-wrap {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ts-wrap:hover {
+  text-overflow: clip;
+}
+
+.ts-inner {
+  display: inline-block;
+  white-space: nowrap;
+  transition-property: transform;
+  transition-timing-function: linear;
+  will-change: transform;
+}
+
+.tt-meta {
+  display: inline-block;
+  font-size: 10.5px;
+  color: var(--md-on-surface-variant);
+  margin-right: 10px;
+}
+
+.tt-meta.miss {
+  color: var(--md-error);
+}
+
+/* ============ 信号溯源图（上游 → 报警，复用 params.css 中的因果图样式） ============ */
+.trace-flow.compact .impact-tree-wrap {
+  max-height: min(58vh, 540px);
+  padding: 6px 2px 6px;
+}
+
+/* 汇合点 → 节点的短箭头，比汇入连线略实 */
+.trace-junction-edge {
+  opacity: 0.9;
+}
+
+/* 节点下方的定值 / 地址说明：单行省略，悬停或聚焦时展开全文 */
+.trace-flow-meta {
+  position: absolute;
+  z-index: 2;
+  height: 16px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 10px;
+  line-height: 16px;
+  color: var(--md-on-surface-variant);
+}
+
+.trace-flow-meta .tt-meta {
+  display: inline;
+  margin: 0;
+  font-size: 10px;
+}
+
+.trace-flow-meta:hover,
+.trace-flow-meta:focus-within {
+  z-index: 10;
+  height: auto;
+  white-space: normal;
+  padding: 3px 6px;
+  translate: -6px -3px;
+  border-radius: 6px;
+  background: var(--md-surface-container-high);
+  box-shadow: var(--md-shadow-2);
+}

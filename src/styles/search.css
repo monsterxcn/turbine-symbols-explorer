@@ -1,0 +1,437 @@
+/* ============ 搜索页 ============ */
+.page-search {
+  overflow: hidden;
+}
+
+/* 顶部提示：输入后柔和收起 */
+.search-hint-wrap {
+  flex: none;
+  max-height: 90px;
+  opacity: 1;
+  overflow: hidden;
+  transition: max-height 0.45s cubic-bezier(0.2, 0, 0, 1), opacity 0.3s ease;
+}
+
+.search-hint-wrap.collapsed {
+  max-height: 0;
+  opacity: 0;
+}
+
+/* hero 态（空查询）搜索框悬于页面中部，输入后过渡吸顶 */
+.search-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.search-hero {
+  flex: none;
+  padding: min(16vh, 170px) 0 10px;
+  transition: padding 0.45s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.search-body.docked .search-hero {
+  padding-top: 6px;
+}
+
+.search-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: calc(100% - 32px);
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 11px 18px;
+  border-radius: 999px;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-container);
+  color: var(--md-on-surface-variant);
+  box-shadow: var(--md-shadow-1);
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.search-bar:focus-within {
+  border-color: var(--md-primary);
+  box-shadow: var(--md-shadow-2);
+}
+
+.search-bar input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  color: var(--md-on-surface);
+}
+
+.search-bar input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.search-clear {
+  flex: none;
+  border: none;
+  background: none;
+  color: var(--md-on-surface-variant);
+  font-size: 13px;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 50%;
+}
+
+.search-clear:hover {
+  color: var(--md-on-surface);
+}
+
+.search-gear {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  border: none;
+  background: none;
+  color: var(--md-on-surface-variant);
+  cursor: pointer;
+  padding: 3px;
+  border-radius: 50%;
+  opacity: 0.75;
+  transition: opacity 0.15s ease, transform 0.35s cubic-bezier(0.2, 0, 0, 1);
+}
+
+.search-gear:hover {
+  opacity: 1;
+  transform: rotate(45deg);
+}
+
+/* 问 AI 行：有查询词时淡入 */
+.search-ai-row {
+  display: flex;
+  justify-content: center;
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  transition: max-height 0.4s cubic-bezier(0.2, 0, 0, 1), opacity 0.3s ease;
+}
+
+.search-ai-row.visible {
+  max-height: 46px;
+  opacity: 1;
+}
+
+.ai-ask {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 9px;
+  max-width: min(640px, calc(100% - 32px));
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-container);
+  color: var(--md-primary);
+  font: inherit;
+  font-size: 12.5px;
+  padding: 5px 16px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.ai-ask:hover {
+  background: var(--md-primary-container);
+}
+
+.ai-ask b {
+  font-weight: 600;
+  max-width: 340px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 结果滚动区：顶部渐变与搜索框柔和衔接 */
+.search-scroll-area {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.search-fade {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 22px;
+  background: linear-gradient(var(--md-surface), transparent);
+  z-index: 2;
+  pointer-events: none;
+}
+
+.search-scroll {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  padding: 14px 16px 32px;
+}
+
+.search-empty {
+  text-align: center;
+  padding: 26px 4px 24px;
+  color: var(--md-on-surface-variant);
+}
+
+.search-empty .se-zh {
+  margin: 0;
+  font-size: 14px;
+}
+
+.search-empty .se-en {
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  opacity: 0.75;
+}
+
+.search-scope {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 12.5px;
+}
+
+.search-scope span {
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: var(--md-surface-container-high);
+}
+
+.search-scope b {
+  color: var(--md-on-surface);
+  font-weight: 600;
+  margin-right: 2px;
+}
+
+.search-examples {
+  margin-top: 26px;
+  font-size: 12.5px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.search-examples button {
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-container);
+  color: var(--md-primary);
+  font: inherit;
+  font-size: 12.5px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.search-examples button:hover {
+  background: var(--md-primary-container);
+}
+
+.search-examples .examples-shuffle {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 8px;
+  color: var(--md-on-surface-variant);
+}
+
+.search-examples .examples-shuffle:hover {
+  color: var(--md-primary);
+}
+
+.se-tip {
+  margin: 26px auto 0;
+  max-width: 460px;
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+.search-results {
+  width: 100%;
+}
+
+.search-summary {
+  max-width: var(--content-max-width);
+  margin: 8px auto 0;
+  font-size: 12px;
+  color: var(--md-on-surface-variant);
+}
+
+.search-summary .en {
+  font-size: 10.5px;
+  opacity: 0.75;
+  margin-left: 3px;
+}
+
+.search-section {
+  max-width: var(--content-max-width);
+  margin: 18px auto 0;
+}
+
+.search-section h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.search-section h2 .en {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--md-on-surface-variant);
+}
+
+.search-section h2 em {
+  font-style: normal;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--md-on-surface-variant);
+  background: var(--md-surface-container-high);
+  border-radius: 999px;
+  padding: 1px 9px;
+}
+
+.search-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.search-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--radius-s);
+  background: var(--md-surface-container);
+  padding: 9px 14px;
+  font: inherit;
+  color: var(--md-on-surface);
+  cursor: pointer;
+  transition: background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.search-row:hover {
+  background: var(--md-surface-container-high);
+  box-shadow: var(--md-shadow-1);
+}
+
+.search-row .tt-kind {
+  flex: none;
+}
+
+.sr-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sr-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sr-title b {
+  font-weight: 600;
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+
+.sr-title i {
+  font-style: normal;
+  font-size: 12px;
+  color: var(--md-on-surface-variant);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sr-snippet {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--md-on-surface-variant);
+  min-width: 0;
+}
+
+.sr-snippet em {
+  flex: none;
+  font-style: normal;
+  font-size: 10.5px;
+  color: var(--md-on-surface-variant);
+  background: var(--md-surface-container-high);
+  border-radius: 5px;
+  padding: 0 6px;
+  line-height: 17px;
+}
+
+.sr-snippet span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sr-snippet.sr-code span {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+}
+
+.search-row mark {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  border-radius: 3px;
+  padding: 0 1px;
+}
+
+.sr-context {
+  flex: none;
+  font-size: 11.5px;
+  color: var(--md-on-surface-variant);
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-more {
+  display: block;
+  margin: 10px auto 0;
+  border: none;
+  background: none;
+  color: var(--md-primary);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  padding: 6px 14px;
+  border-radius: 999px;
+}
+
+.search-more:hover {
+  background: var(--md-primary-container);
+}
+
+.search-more .en {
+  font-size: 10.5px;
+  opacity: 0.75;
+  margin-left: 4px;
+}

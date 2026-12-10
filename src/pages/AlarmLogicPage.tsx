@@ -7,6 +7,7 @@ import { DockingMenu } from '../components/DockingMenu'
 import { AlarmSidebar } from '../components/AlarmSidebar'
 import { IconSearch } from '../components/icons'
 import { normalizeSearchText } from '../lib/translations'
+import { rowActivation } from '../lib/a11y'
 
 interface Props {
   doc: SymbolsDoc
@@ -133,13 +134,14 @@ export function AlarmLogicPage({ doc, params }: Props) {
                   <tr
                     key={alarm.name}
                     className={selected?.name === alarm.name ? 'active' : ''}
-                    onClick={() =>
+                    aria-current={selected?.name === alarm.name ? 'true' : undefined}
+                    {...rowActivation(() =>
                       replaceRoute(
                         'alarms',
                         category,
                         selected?.name === alarm.name ? undefined : alarm.name,
-                      )
-                    }
+                      ),
+                    )}
                   >
                     <td>
                       <div className="at-display">{alarm.displayNameEn}</div>
