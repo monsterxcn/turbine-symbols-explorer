@@ -7,6 +7,7 @@ import { IconSearch } from '../../components/icons'
 import { ParamEmpty } from '../../components/ParamEmpty'
 import { channelAliasText, normalizeSearchText } from '../../lib/translations'
 import { visibleColumns } from './columns'
+import { rowActivation } from '../../lib/a11y'
 
 interface ParamsListState {
   filter: string
@@ -123,7 +124,7 @@ export function ParamsBrowser({ doc, group }: { doc: SymbolsDoc; group: ChannelG
                 <tr
                   key={name}
                   className={highlightedName === name ? 'recently-viewed' : ''}
-                  onClick={() => openChannel(name)}
+                  {...rowActivation(() => openChannel(name))}
                 >
                   <td>
                     <div className="pt-display" title={channel.DisplayNameen_GB || channel.Descriptionen_GB || undefined}>

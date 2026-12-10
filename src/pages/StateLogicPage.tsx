@@ -6,6 +6,11 @@ import { GROUP_COLOR, categoryGroup, type ColorGroup } from '../graph/model'
 import { StateGraph } from '../graph/StateGraph'
 import { StateSidebar } from '../components/StateSidebar'
 import { DockingMenu } from '../components/DockingMenu'
+import { StateTable } from '../components/StateTable'
+
+type StateView = 'graph' | 'table'
+/** 视图选择在本次会话内跨状态机、跨页面保持 */
+let lastView: StateView = 'graph'
 
 const GROUP_LABEL: Record<ColorGroup, string> = {
   danger: '紧急/安全链',
@@ -36,6 +41,11 @@ export function StateLogicPage({ doc, params }: Props) {
     machine && lockedParam && doc.stateIndex.get(machine)?.has(lockedParam) ? lockedParam : null
 
   const areaRef = useRef<HTMLDivElement>(null)
+  const [view, setView] = useState<StateView>(lastView)
+  const switchView = (next: StateView) => {
+    lastView = next
+    setView(next)
+  }
   const [isDesktop, setIsDesktop] = useState(
     () => typeof matchMedia !== 'undefined' && matchMedia('(min-width: 900px)').matches,
   )
@@ -78,6 +88,7 @@ export function StateLogicPage({ doc, params }: Props) {
   }, [doc, machine])
 
   const sidebarOpen = Boolean(locked)
+  const selectState = (s: string | null) => replaceRoute('states', machine!, s ?? undefined)
   const insetRight = sidebarOpen && isDesktop ? Math.min(400, window.innerWidth * 0.92) : 0
   const insetBottom =
     sidebarOpen && !isDesktop
@@ -109,28 +120,38 @@ export function StateLogicPage({ doc, params }: Props) {
       />
 
       {machine && (
-        <div className="graph-area" ref={areaRef}>
-          <StateGraph
-            doc={doc}
-            machine={machine}
-            lockedState={locked}
-            onLockChange={(s) => replaceRoute('states', machine, s ?? undefined)}
-            insetRight={insetRight}
-            insetBottom={insetBottom}
-          />
-          {!locked && (
-            <div className="graph-hint">
-              移动鼠标聚拢相关状态 · 点击锁定查看详情
-            </div>
-          )}
-          <div className="graph-legend">
-            {legendGroups.map(([g, n]) => (
-              <span className="lg-item" key={g}>
-                <span className="lg-dot" style={{ background: GROUP_COLOR[g] }} />
-                {GROUP_LABEL[g]} {n}
-              </span>
-            ))}
+        <div className={`graph-area view-${view}`} ref={areaRef}>
+          <div className="view-switch" role="group" aria-label="状态机视图">
+            <button aria-pressed={view === 'graph'} onClick={() => switchView('graph')}>图</button>
+            <button aria-pressed={view === 'table'} onClick={() => switchView('table')}>表</button>
           </div>
+          {view === 'graph' ? (
+            <>
+              <StateGraph
+                doc={doc}
+                machine={machine}
+                lockedState={locked}
+                onLockChange={selectState}
+                insetRight={insetRight}
+                insetBottom={insetBottom}
+              />
+              {!locked && (
+                <div className="graph-hint">
+                  移动鼠标聚拢相关状态 · 点击锁定查看详情
+                </div>
+              )}
+              <div className="graph-legend">
+                {legendGroups.map(([g, n]) => (
+                  <span className="lg-item" key={g}>
+                    <span className="lg-dot" style={{ background: GROUP_COLOR[g] }} />
+                    {GROUP_LABEL[g]} {n}
+                  </span>
+                ))}
+              </div>
+            </>
+          ) : (
+            <StateTable doc={doc} machine={machine} lockedState={locked} onSelect={selectState} />
+          )}
           <StateSidebar
             doc={doc}
             machine={machine}
