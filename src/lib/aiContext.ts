@@ -78,20 +78,21 @@ const EXPERIENCE_TOPICS: Array<{ keywords: string[]; text: string }> = [
   },
 ]
 
+/** 按问题关键词选取专项检修经验（最多 3 个主题） */
+function experienceTopicsFor(question: string): string[] {
+  const q = question.toLowerCase()
+  return EXPERIENCE_TOPICS.filter((topic) => topic.keywords.some((k) => q.includes(k)))
+    .slice(0, 3)
+    .map((topic) => topic.text)
+}
+
 /** 依据品牌与问题关键词选取检修经验（通用 + 品牌 + 最多 3 个主题） */
 export function experienceFor(question: string, doc: SymbolsDoc): string {
-  const parts: string[] = [EXPERIENCE_COMMON]
-  parts.push(doc.meta.brand === 'beckhoff' ? EXPERIENCE_BECKHOFF : EXPERIENCE_BACHMANN)
-  const q = question.toLowerCase()
-  let picked = 0
-  for (const topic of EXPERIENCE_TOPICS) {
-    if (picked >= 3) break
-    if (topic.keywords.some((k) => q.includes(k))) {
-      parts.push(topic.text)
-      picked += 1
-    }
-  }
-  return parts.join('\n')
+  return [
+    EXPERIENCE_COMMON,
+    doc.meta.brand === 'beckhoff' ? EXPERIENCE_BECKHOFF : EXPERIENCE_BACHMANN,
+    ...experienceTopicsFor(question),
+  ].join('\n')
 }
 
 const SYSTEM_PROMPT = `你是风电机组主控程序与检修专家，熟悉联合动力风机程序表逻辑（巴赫曼与倍福主控）。
@@ -101,7 +102,8 @@ const SYSTEM_PROMPT = `你是风电机组主控程序与检修专家，熟悉联
 - 程序逻辑结论必须以【程序逻辑上下文】为准；现场检查建议可结合【检修经验参考】，但要注明哪些判断来自经验推断而非程序逻辑。
 - 引用阈值时注明单位与换算（内部 SI 与显示单位的区别）。
 - 上下文不足以支撑的判断，明确说“提供的资料未覆盖”，并说明还需要哪些信息。
-- 多轮追问时保持与此前回答一致的变量与结论，除非用户提供了新信息。`
+- 多轮追问时保持与此前回答一致的变量与结论，除非用户提供了新信息。
+- 追问消息中附带的【补充程序逻辑上下文】【补充检修经验参考】与首轮资料同等对待。`
 
 export interface AiEntities {
   channels: string[]
@@ -114,8 +116,19 @@ const MAX_CONTEXT_CHARS = 14000
 const MAX_EXPR_CHARS = 180
 const MAX_TRACE_LINES = 36
 
-/** 从问题中定位实体：英文通道名直配 + 索引里的英文/中文名包含匹配 */
-export function detectEntities(question: string, doc: SymbolsDoc, index: SearchEntry[]): AiEntities {
+/** 实体在上下文中的标识：通道为名称，状态为 “状态机/状态名”（与界面“已注入逻辑”一致） */
+const stateKey = (machine: string, name: string): string => `${machine}/${name}`
+
+/**
+ * 从问题中定位实体：英文通道名直配 + 索引里的英文/中文名包含匹配。
+ * `exclude` 中的实体（如此前轮次已注入的）不计入结果，也不占用数量上限。
+ */
+export function detectEntities(
+  question: string,
+  doc: SymbolsDoc,
+  index: SearchEntry[],
+  exclude: ReadonlySet<string> = new Set(),
+): AiEntities {
   const channels = new Set<string>()
   const states: Array<{ machine: string; name: string }> = []
   const seenStates = new Set<string>()
@@ -124,7 +137,7 @@ export function detectEntities(question: string, doc: SymbolsDoc, index: SearchE
   for (const match of question.matchAll(/[A-Z]{1,3}_[A-Za-z0-9_]+/g)) {
     const raw = match[0]
     const name = doc.channelIndex.has(raw) ? raw : raw.replace(/_(Get|Set)(?=[A-Z])/, '_')
-    if (doc.channelIndex.has(name)) channels.add(name)
+    if (doc.channelIndex.has(name) && !exclude.has(name)) channels.add(name)
   }
 
   // 2) 索引匹配：问题里包含条目的英文名或中文名
@@ -134,12 +147,12 @@ export function detectEntities(question: string, doc: SymbolsDoc, index: SearchE
     const zhHit = entry.zh.length >= 3 && lowerQuestion.includes(normalizeSearchText(entry.zh))
     if (!titleHit && !zhHit) continue
     if (entry.section === 'state') {
-      const key = `${entry.route[1]}/${entry.route[2]}`
-      if (!seenStates.has(key)) {
+      const key = stateKey(entry.route[1], entry.route[2])
+      if (!seenStates.has(key) && !exclude.has(key)) {
         seenStates.add(key)
         states.push({ machine: entry.route[1], name: entry.route[2] })
       }
-    } else {
+    } else if (!exclude.has(entry.title)) {
       channels.add(entry.title)
     }
   }
@@ -162,8 +175,12 @@ function prioritize(entities: AiEntities, question: string): AiEntities {
   }
 }
 
-/** 回退检索：英文单词 + 中文两字滑窗，对索引打分取高频命中 */
-export function fallbackEntities(question: string, index: SearchEntry[]): AiEntities {
+/** 回退检索：英文单词 + 中文两字滑窗，对索引打分取高频命中（跳过 `exclude` 中的实体） */
+export function fallbackEntities(
+  question: string,
+  index: SearchEntry[],
+  exclude: ReadonlySet<string> = new Set(),
+): AiEntities {
   const keywords = new Set<string>()
   for (const match of question.matchAll(/[A-Za-z][A-Za-z0-9]{2,}/g)) {
     keywords.add(match[0].toLowerCase())
@@ -176,6 +193,8 @@ export function fallbackEntities(question: string, index: SearchEntry[]): AiEnti
 
   const scored: Array<{ entry: SearchEntry; score: number }> = []
   for (const entry of index) {
+    const key = entry.section === 'state' ? stateKey(entry.route[1], entry.route[2]) : entry.title
+    if (exclude.has(key)) continue
     let score = 0
     for (const keyword of keywords) {
       if (entry.haystack.includes(keyword)) score += 1
@@ -308,17 +327,8 @@ export interface AiContextResult {
   contextText: string
 }
 
-/** 组装一次提问的完整消息（系统提示 + 领域知识 + 实体上下文 + 问题） */
-export function buildAiMessages(
-  question: string,
-  doc: SymbolsDoc,
-  index: SearchEntry[],
-): AiContextResult {
-  let entities = detectEntities(question, doc, index)
-  if (entities.channels.length === 0 && entities.states.length === 0) {
-    entities = fallbackEntities(question, index)
-  }
-
+/** 实体 → 上下文块与标识（标识与 detectEntities 的 exclude 键一致） */
+function entityContext(entities: AiEntities, doc: SymbolsDoc): { body: string; labels: string[] } {
   const blocks: string[] = []
   const labels: string[] = []
   for (const name of entities.channels) {
@@ -332,17 +342,32 @@ export function buildAiMessages(
     const block = stateBlock(doc, machine, name)
     if (block) {
       blocks.push(block)
-      labels.push(`${machine}/${name}`)
+      labels.push(stateKey(machine, name))
     }
   }
+  let body = blocks.join('\n\n')
+  if (body.length > MAX_CONTEXT_CHARS) {
+    body = `${body.slice(0, MAX_CONTEXT_CHARS)}\n…（上下文过长已截断）`
+  }
+  return { body, labels }
+}
 
-  let contextBody = blocks.join('\n\n')
-  if (contextBody.length > MAX_CONTEXT_CHARS) {
-    contextBody = `${contextBody.slice(0, MAX_CONTEXT_CHARS)}\n…（上下文过长已截断）`
-  }
-  if (!contextBody) {
-    contextBody = '（未能从问题中定位到具体的报警/变量/状态。请提醒用户给出报警英文名（A_ 开头）、变量名或界面上显示的中文名，以便注入对应逻辑。）'
-  }
+const isEmpty = (entities: AiEntities): boolean =>
+  entities.channels.length === 0 && entities.states.length === 0
+
+/** 组装一次提问的完整消息（系统提示 + 领域知识 + 实体上下文 + 问题） */
+export function buildAiMessages(
+  question: string,
+  doc: SymbolsDoc,
+  index: SearchEntry[],
+): AiContextResult {
+  let entities = detectEntities(question, doc, index)
+  if (isEmpty(entities)) entities = fallbackEntities(question, index)
+
+  const { body, labels } = entityContext(entities, doc)
+  const contextBody =
+    body ||
+    '（未能从问题中定位到具体的报警/变量/状态。请提醒用户给出报警英文名（A_ 开头）、变量名或界面上显示的中文名，以便注入对应逻辑。）'
 
   const contextText = `程序版本: ${doc.meta.version}${doc.meta.projectName ? `（${doc.meta.projectName}）` : ''}\n主控品牌: ${doc.meta.brand === 'beckhoff' ? '倍福 Beckhoff (TwinCAT)' : '巴赫曼 Bachmann'}\n\n【领域知识】\n${DOMAIN_PRIMER}\n\n【程序逻辑上下文】\n${contextBody}\n\n【检修经验参考】\n${experienceFor(question, doc)}`
 
@@ -351,4 +376,45 @@ export function buildAiMessages(
     { role: 'user', content: `${contextText}\n\n【用户问题】\n${question}\n\n请基于以上资料作答。` },
   ]
   return { messages, entityLabels: labels, contextText }
+}
+
+export interface AiFollowUpResult {
+  /** 追问消息正文（有新增资料时在问题前附补充上下文） */
+  content: string
+  /** 本轮新注入的实体标识 */
+  newLabels: string[]
+  /** 本轮补充的上下文（无新增时为空串） */
+  supplement: string
+}
+
+/**
+ * 组装追问消息：只补充此前轮次未注入过的实体逻辑与专项检修经验，
+ * 避免追问换了报警/变量后模型缺少对应的程序逻辑而凭空作答。
+ * 关键词回退检索仅在会话至今尚未注入任何实体时启用，避免追问中的泛化词引入无关实体。
+ */
+export function buildFollowUpMessage(
+  question: string,
+  doc: SymbolsDoc,
+  index: SearchEntry[],
+  injectedLabels: readonly string[],
+  injectedContext: string,
+): AiFollowUpResult {
+  const exclude = new Set(injectedLabels)
+  let entities = detectEntities(question, doc, index, exclude)
+  if (isEmpty(entities) && injectedLabels.length === 0) {
+    entities = fallbackEntities(question, index, exclude)
+  }
+  const { body, labels } = entityContext(entities, doc)
+  const topics = experienceTopicsFor(question).filter((text) => !injectedContext.includes(text))
+
+  const sections: string[] = []
+  if (body) sections.push(`【补充程序逻辑上下文】\n${body}`)
+  if (topics.length) sections.push(`【补充检修经验参考】\n${topics.join('\n')}`)
+  const supplement = sections.join('\n\n')
+
+  return {
+    content: supplement ? `${supplement}\n\n【用户追问】\n${question}` : question,
+    newLabels: labels,
+    supplement,
+  }
 }

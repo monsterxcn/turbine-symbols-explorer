@@ -11,7 +11,7 @@ import {
   type AiProfile,
   type ChatMessage,
 } from '../lib/ai'
-import { buildAiMessages } from '../lib/aiContext'
+import { buildAiMessages, buildFollowUpMessage } from '../lib/aiContext'
 import { Markdown } from './Markdown'
 import { IconClose, IconSparkle, IconStop } from './icons'
 
@@ -207,7 +207,7 @@ interface PersistedChat {
 /** 会话按 symbols 文档持久化：切换页面后回到搜索页对话仍在（刷新页面清空） */
 const CHAT_STORE = new WeakMap<SymbolsDoc, PersistedChat>()
 
-/** 多轮 AI 对话：首轮注入 RAG 上下文，后续追问沿用同一会话历史 */
+/** 多轮 AI 对话：首轮注入 RAG 上下文，追问沿用同一会话历史并增量补充新涉及实体的逻辑 */
 export function useAiChat(doc: SymbolsDoc, index: SearchEntry[]): AiChat {
   const persisted = CHAT_STORE.get(doc)
   const [turns, setTurns] = useState<ChatTurn[]>(persisted?.turns ?? [])
@@ -328,10 +328,19 @@ export function useAiChat(doc: SymbolsDoc, index: SearchEntry[]): AiChat {
         setEntityLabels(built.entityLabels)
         setContextText(built.contextText)
       } else {
+        // 追问：补充本轮新涉及、此前未注入的实体逻辑与专项经验
+        const followUp = trimmed
+          ? buildFollowUpMessage(trimmed, doc, index, entityLabels, contextText)
+          : null
         historyRef.current = [
           ...historyRef.current,
-          { role: 'user', content: withAttachment(trimmed || '（见附件）', attachment) },
+          { role: 'user', content: withAttachment(followUp?.content || '（见附件）', attachment) },
         ]
+        if (followUp?.newLabels.length) setEntityLabels([...entityLabels, ...followUp.newLabels])
+        if (followUp?.supplement) {
+          const excerpt = trimmed.length > 30 ? `${trimmed.slice(0, 30)}…` : trimmed
+          setContextText(`${contextText}\n\n—— 追问补充（${excerpt}）——\n${followUp.supplement}`)
+        }
       }
       setTurns((prev) => [
         ...prev,
@@ -339,7 +348,7 @@ export function useAiChat(doc: SymbolsDoc, index: SearchEntry[]): AiChat {
       ])
       void runStream()
     },
-    [doc, index, runStream],
+    [doc, index, runStream, entityLabels, contextText],
   )
 
   const stop = useCallback(() => {
@@ -460,7 +469,7 @@ export function AiChatPanel({ doc, chat, onClose, onOpenConfig }: PanelProps) {
 
       {chat.contextText && (
         <details className="ai-context">
-          <summary>查看首轮注入的上下文（{chat.contextText.length} 字符）</summary>
+          <summary>查看已注入的上下文（{chat.contextText.length} 字符）</summary>
           <pre>{chat.contextText}</pre>
         </details>
       )}
