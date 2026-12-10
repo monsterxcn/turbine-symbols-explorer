@@ -98,9 +98,15 @@ export function buildTrace(doc: SymbolsDoc, rootName: string): TraceNode {
   return build(rootName, new Set(), 0)
 }
 
-/** 构建反向引用图，只保留最终能够到达 A_ 报警通道的下游路径。 */
-export function buildAlarmImpact(doc: SymbolsDoc, rootName: string): ImpactNode {
-  const downstream = new Map<string, Map<string, string>>()
+/** 反向引用图：通道 → {引用它的下游通道 → 下游采用的定义表达式}，只依赖文档本身，按文档缓存 */
+type DownstreamGraph = Map<string, Map<string, string>>
+
+const DOWNSTREAM_CACHE = new WeakMap<SymbolsDoc, DownstreamGraph>()
+
+function downstreamGraph(doc: SymbolsDoc): DownstreamGraph {
+  const cached = DOWNSTREAM_CACHE.get(doc)
+  if (cached) return cached
+  const downstream: DownstreamGraph = new Map()
   const impactExpressions = (channel: Channel): string[] => [
     channel.AlarmCondition,
     channel.Expression,
@@ -126,6 +132,13 @@ export function buildAlarmImpact(doc: SymbolsDoc, rootName: string): ImpactNode 
       }
     }
   }
+  DOWNSTREAM_CACHE.set(doc, downstream)
+  return downstream
+}
+
+/** 构建反向引用图，只保留最终能够到达 A_ 报警通道的下游路径。 */
+export function buildAlarmImpact(doc: SymbolsDoc, rootName: string): ImpactNode {
+  const downstream = downstreamGraph(doc)
 
   const reachMemo = new Map<string, boolean>()
   const canReachAlarm = (name: string, visiting: Set<string>): boolean => {
