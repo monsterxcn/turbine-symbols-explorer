@@ -10,7 +10,9 @@ import type { StateNode, SymbolsDoc } from '../types'
 import type { ChatMessage } from './ai'
 import type { SearchEntry } from './search'
 import { alarmZh } from './alarms'
-import { buildTrace, KIND_LABEL, type TraceNode } from './trace'
+import { buildTrace, type TraceNode } from './trace'
+import { KIND_LABEL } from './channelTypes'
+import { CHANNEL_TOKEN_SOURCE, resolveChannelRef } from './channelRefs'
 import { channelDescription, channelZh } from './channels'
 import { engineeringValueText } from './units'
 import { ALARM_CATEGORY_ZH, ALARM_RESET_ZH, RESPONSE_ZH, descZh, machineZh, stateZh } from './zh'
@@ -134,10 +136,9 @@ export function detectEntities(
   const seenStates = new Set<string>()
 
   // 1) 直接写出的通道名（兼容 Get/Set 形式）
-  for (const match of question.matchAll(/[A-Z]{1,3}_[A-Za-z0-9_]+/g)) {
-    const raw = match[0]
-    const name = doc.channelIndex.has(raw) ? raw : raw.replace(/_(Get|Set)(?=[A-Z])/, '_')
-    if (doc.channelIndex.has(name) && !exclude.has(name)) channels.add(name)
+  for (const match of question.matchAll(new RegExp(CHANNEL_TOKEN_SOURCE, 'g'))) {
+    const name = resolveChannelRef(match[0], doc)
+    if (name && !exclude.has(name)) channels.add(name)
   }
 
   // 2) 索引匹配：问题里包含条目的英文名或中文名

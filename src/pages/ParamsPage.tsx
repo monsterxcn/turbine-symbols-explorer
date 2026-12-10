@@ -4,15 +4,17 @@ import {
   CHANNEL_GROUPS,
   channelDescription,
   channelDisplayNameZh,
+  channelsInGroup,
+  channelZh,
+  describeFilter,
+} from '../lib/channels'
+import {
   channelGroup,
   channelGroupPrefix,
   channelPrefixGroup,
   channelRouteSegments,
-  channelsInGroup,
-  channelZh,
-  describeFilter,
   type ChannelGroup,
-} from '../lib/channels'
+} from '../lib/channelTypes'
 import { buildAlarmImpact, buildTrace } from '../lib/trace'
 import { ALARM_CATEGORY_ZH, ALARM_RESET_ZH, responseZh } from '../lib/zh'
 import { formatCode } from '../lib/format'

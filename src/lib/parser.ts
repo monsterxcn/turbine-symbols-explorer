@@ -11,6 +11,7 @@ import type {
   TransitionRow,
   TranslationEntry,
 } from '../types'
+import { normalizeZh } from './terminology'
 
 const text = (el: Element | null | undefined, tag: string): string => {
   if (!el) return ''
@@ -20,7 +21,6 @@ const text = (el: Element | null | undefined, tag: string): string => {
   return ''
 }
 
-const normalizeZh = (value: string): string => value.replaceAll('变流器', '变频器')
 
 /** 解析 "a, b\nc" 形式的名单（StateFilter 的类别/状态列表） */
 const parseNameList = (raw: string): string[] =>

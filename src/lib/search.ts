@@ -1,7 +1,8 @@
 import type { SymbolsDoc } from '../types'
 import { collectAlarms } from './alarms'
-import { channelRouteSegments, channelZh } from './channels'
-import { channelKind, KIND_LABEL, type ChannelKind } from './trace'
+import { channelZh } from './channels'
+import { channelKind, KIND_LABEL, type ChannelKind } from './channelTypes'
+import { channelRoute } from './channelRefs'
 import { categoryZh, descZh, machineZh, stateZh, ALARM_CATEGORY_ZH } from './zh'
 import { channelAliasText, normalizeSearchText } from './translations'
 
@@ -112,7 +113,7 @@ export function buildSearchIndex(doc: SymbolsDoc): SearchEntry[] {
         kindZh: '报警',
         context: `${ALARM_CATEGORY_ZH[alarm.category]?.zh ?? ''} ${alarm.category}`.trim(),
         fields,
-        route: ['alarms', alarm.category, alarm.name],
+        route: channelRoute(alarm.name, doc),
       })
     }
   }
@@ -153,7 +154,7 @@ export function buildSearchIndex(doc: SymbolsDoc): SearchEntry[] {
       kindZh: KIND_LABEL[kind].zh,
       context: ch.DataType || undefined,
       fields,
-      route: ['params', ...channelRouteSegments(name)],
+      route: channelRoute(name, doc),
     })
   }
 
