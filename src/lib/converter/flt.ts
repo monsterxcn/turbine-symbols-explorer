@@ -26,6 +26,8 @@ export interface FltChannel {
   /** 显示名：说明 > 变量名 > 0xXXXX(.位) */
   label: string
   unit: string
+  /** .dev 中声明的类型（signed / unsigned / float / bit） */
+  declaredType?: string
   /** 模拟量的实际解码方式（32 位 float 通道在数据异常时会回退为 int32） */
   decoding?: 'float32' | 'int32' | 'int16'
   samples: Float64Array
@@ -40,19 +42,7 @@ export interface FltTimestamp {
   second: number
 }
 
-export interface FltRecord {
-  /** 头部设备名，如 inu_v3.15；也可能只有 afe / inu */
-  device: string
-  side: ConverterSide
-  width: 16 | 32
-  code: number
-  timestamp: FltTimestamp
-  points: number
-  /** 头部原始“采样分频”字段 */
-  sampleDivider: number
-  triggerIndex: number
-  analogCount: number
-  digitalCount: number
+export interface FltRecord extends Omit<FltHeader, 'descriptorStart' | 'sampleStart'> {
   channels: FltChannel[]
 }
 
@@ -130,6 +120,69 @@ function decodeAnalog(
   return { samples, decoding }
 }
 
+/** 录波头部（不含采样数据）；文件列表只读取文件开头即可得到 */
+export interface FltHeader {
+  /** 头部设备名，如 inu_v3.15；也可能只有 afe / inu */
+  device: string
+  side: ConverterSide
+  width: 16 | 32
+  code: number
+  timestamp: FltTimestamp
+  points: number
+  /** 头部原始“采样分频”字段 */
+  sampleDivider: number
+  triggerIndex: number
+  analogCount: number
+  digitalCount: number
+  /** 通道地址描述区起点 */
+  descriptorStart: number
+  /** 采样区起点 */
+  sampleStart: number
+}
+
+/** 文件列表只读取文件开头这么多字节来解析头部（设备名通常不足 16 字节） */
+export const FLT_HEADER_PROBE_BYTES = 1024
+
+function readHeader(bytes: Uint8Array, view: DataView): FltHeader {
+  if (view.getUint32(0, true) !== 100) throw new Error('故障录波版本无效')
+  const [device, start] = readDeviceString(bytes, 4)
+  if (start + HEADER_SIZE > bytes.length) throw new Error('头部不完整')
+  const fields = [view.getUint16(start, true)]
+  for (let i = 1; i < HEADER_FIELDS; i++) fields.push(view.getUint32(start + 2 + (i - 1) * 4, true))
+  // fields: 0 位宽 1 代码 2-7 年月日时分秒 8 点数 9 采样分频 10 触发点 11 模拟量数 12 数字量数
+  const [width, code, year, month, day, hour, minute, second, points, sampleDivider, triggerIndex, analogCount, digitalCount] = fields
+  if (!(width === 16 || width === 32) || points < 1 || points > 4096 || Math.max(analogCount, digitalCount) > 32) {
+    throw new Error('故障录波采样参数无效')
+  }
+  if (analogCount + digitalCount === 0 || triggerIndex > points) throw new Error('故障录波通道或触发点无效')
+  const timestamp = { year, month, day, hour, minute, second }
+  if (!validDate(timestamp)) throw new Error('录波时间无效')
+  const descriptorStart = start + HEADER_SIZE
+  return {
+    device,
+    side: sideOfDevice(device),
+    width,
+    code,
+    timestamp,
+    points,
+    sampleDivider,
+    triggerIndex,
+    analogCount,
+    digitalCount,
+    descriptorStart,
+    sampleStart: descriptorStart + 2 * (analogCount + 2 * digitalCount),
+  }
+}
+
+/** 只解析头部（可传入文件开头的一段字节），用于文件列表；数据长度在 parseFlt 时校验 */
+export function readFltHeader(buffer: ArrayBuffer, name = 'record'): FltHeader {
+  try {
+    return readHeader(new Uint8Array(buffer), new DataView(buffer))
+  } catch (error) {
+    throw new FltFormatError(`${name} 的故障录波格式无法读取`, { cause: error })
+  }
+}
+
 /**
  * 解析一条 FLT v100 故障录波；提供对应型号的 .dev 定义时按其类型、Q 格式解码并给出中文通道名，
  * 否则按整数解码、以地址命名（与 Observer 无定义时的行为一致）。
@@ -137,45 +190,24 @@ function decodeAnalog(
 export function parseFlt(buffer: ArrayBuffer, definition?: DeviceDefinition | null, name = 'record'): FltRecord {
   const bytes = new Uint8Array(buffer)
   const view = new DataView(buffer)
-  let header: {
-    device: string
-    fields: number[]
-    sampleStart: number
-    descriptors: number[]
-  }
+  let header: FltHeader
+  let descriptors: number[]
   try {
-    if (view.getUint32(0, true) !== 100) throw new Error('故障录波版本无效')
-    const [device, start] = readDeviceString(bytes, 4)
-    if (start + HEADER_SIZE > bytes.length) throw new Error('头部不完整')
-    const fields = [view.getUint16(start, true)]
-    for (let i = 1; i < HEADER_FIELDS; i++) fields.push(view.getUint32(start + 2 + (i - 1) * 4, true))
-    // fields: 0 位宽 1 代码 2-7 年月日时分秒 8 点数 9 采样分频 10 触发点 11 模拟量数 12 数字量数
-    const [width, points, triggerIndex, analogCount, digitalCount] = [fields[0], fields[8], fields[10], fields[11], fields[12]]
-    if (!(width === 16 || width === 32) || points < 1 || points > 4096 || Math.max(analogCount, digitalCount) > 32) {
-      throw new Error('故障录波采样参数无效')
-    }
-    if (analogCount + digitalCount === 0 || triggerIndex > points) throw new Error('故障录波通道或触发点无效')
-    const timestamp = { year: fields[2], month: fields[3], day: fields[4], hour: fields[5], minute: fields[6], second: fields[7] }
-    if (!validDate(timestamp)) throw new Error('录波时间无效')
-    const descriptorCount = analogCount + 2 * digitalCount
-    const descriptorStart = start + HEADER_SIZE
-    const sampleStart = descriptorStart + 2 * descriptorCount
+    header = readHeader(bytes, view)
+    const { analogCount, digitalCount, points, descriptorStart, sampleStart } = header
     const channelBytes = points * 4
     const sampleSize = bytes.length - sampleStart
     const hasDigitalWords = sampleSize === (analogCount + 1) * channelBytes
     if (!hasDigitalWords && (digitalCount || sampleSize !== analogCount * channelBytes)) {
       throw new Error('故障录波数据长度无效')
     }
-    const descriptors: number[] = []
-    for (let i = 0; i < descriptorCount; i++) descriptors.push(view.getUint16(descriptorStart + i * 2, true))
-    header = { device, fields, sampleStart, descriptors }
+    descriptors = []
+    for (let i = 0; i < analogCount + 2 * digitalCount; i++) descriptors.push(view.getUint16(descriptorStart + i * 2, true))
   } catch (error) {
     throw new FltFormatError(`${name} 的故障录波格式无法读取`, { cause: error })
   }
 
-  const { device, fields, sampleStart, descriptors } = header
-  const width = fields[0] as 16 | 32
-  const [, code, year, month, day, hour, minute, second, points, sampleDivider, triggerIndex, analogCount, digitalCount] = fields
+  const { width, points, analogCount, digitalCount, sampleStart } = header
   const definitions = faultDefinitions(definition)
   const addresses = descriptors.slice(0, analogCount + digitalCount)
   const bits = descriptors.slice(analogCount + digitalCount)
@@ -193,6 +225,7 @@ export function parseFlt(buffer: ArrayBuffer, definition?: DeviceDefinition | nu
       hint: item?.hint ?? '',
       label: item?.hint || item?.name || `0x${hex4(address)}`,
       unit: item?.unit ?? '',
+      declaredType: item?.type,
       decoding,
       samples,
     })
@@ -220,19 +253,8 @@ export function parseFlt(buffer: ArrayBuffer, definition?: DeviceDefinition | nu
     })
   }
 
-  return {
-    device,
-    side: sideOfDevice(device),
-    width,
-    code,
-    timestamp: { year, month, day, hour, minute, second },
-    points,
-    sampleDivider,
-    triggerIndex,
-    analogCount,
-    digitalCount,
-    channels,
-  }
+  const { descriptorStart: _descriptorStart, sampleStart: _sampleStart, ...summary } = header
+  return { ...summary, channels }
 }
 
 export interface FltFileName {

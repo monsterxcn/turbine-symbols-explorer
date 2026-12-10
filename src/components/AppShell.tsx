@@ -4,6 +4,7 @@ import { useData } from '../lib/DataContextStore'
 import { SourceDialog } from './SourceDialog'
 import {
   IconAlert,
+  IconBuild,
   IconChevronDown,
   IconDatabase,
   IconHub,
@@ -17,6 +18,7 @@ const NAV_ICONS: Record<NavPath, typeof IconHub> = {
   states: IconHub,
   alarms: IconAlert,
   params: IconTune,
+  tools: IconBuild,
   search: IconSearch,
   about: IconInfo,
 }
