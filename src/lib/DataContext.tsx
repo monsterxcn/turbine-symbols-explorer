@@ -6,7 +6,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import type { DataSource, ParseFailure, SymbolsDoc } from '../types'
+import type { DataSource, ParseFailure, ParseResult, SymbolsDoc } from '../types'
 import { parseSymbolsXml } from './parser'
 import { DataContext } from './DataContextStore'
 
@@ -25,8 +25,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<ParseFailure | null>(null)
   const [uploadError, setUploadError] = useState<ParseFailure | null>(null)
-  // 已解析文档缓存：切换数据源不重复解析
+  // 已解析文档缓存：切换数据源、版本对比都不重复解析
   const docCache = useRef(new Map<string, SymbolsDoc>())
+  const inflight = useRef(new Map<string, Promise<ParseResult>>())
   const [doc, setDoc] = useState<SymbolsDoc | null>(null)
 
   // 初始化：读取清单
@@ -65,11 +66,50 @@ export function DataProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  /** 读取并解析任一数据源（带缓存，同一数据源并发请求只解析一次）；不改变当前激活的数据源 */
+  const loadSourceDoc = useCallback(
+    (id: string): Promise<ParseResult> => {
+      const cached = docCache.current.get(id)
+      if (cached) return Promise.resolve({ ok: true, doc: cached })
+      const pending = inflight.current.get(id)
+      if (pending) return pending
+      const source = sources.find((s) => s.id === id)
+      if (!source) {
+        return Promise.resolve({ ok: false, error: { title: '数据源不存在', suggestions: ['请重新选择数据源'] } })
+      }
+      if (source.doc) {
+        docCache.current.set(id, source.doc)
+        return Promise.resolve({ ok: true, doc: source.doc })
+      }
+      const task = (async (): Promise<ParseResult> => {
+        try {
+          const res = await fetch(source.url!)
+          if (!res.ok) throw new Error(`HTTP ${res.status}`)
+          const result = parseSymbolsXml(await res.text(), source.fileName)
+          if (result.ok) docCache.current.set(id, result.doc)
+          return result
+        } catch (e) {
+          return {
+            ok: false,
+            error: {
+              title: `无法加载内置文件 ${source.fileName}`,
+              detail: String(e),
+              suggestions: ['检查网络连接后重试', '或改用"上传文件"加载本地 symbols.xml'],
+            },
+          }
+        } finally {
+          inflight.current.delete(id)
+        }
+      })()
+      inflight.current.set(id, task)
+      return task
+    },
+    [sources],
+  )
+
   // 切换激活数据源时加载并解析
   useEffect(() => {
-    if (!activeId) return
-    const source = sources.find((s) => s.id === activeId)
-    if (!source) return
+    if (!activeId || !sources.some((s) => s.id === activeId)) return
     const cached = docCache.current.get(activeId)
     if (cached) {
       setDoc(cached)
@@ -77,47 +117,23 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setLoading(false)
       return
     }
-    if (source.kind === 'upload' && source.doc) {
-      docCache.current.set(source.id, source.doc)
-      setDoc(source.doc)
-      setLoadError(null)
-      setLoading(false)
-      return
-    }
     let cancelled = false
     setLoading(true)
-    ;(async () => {
-      try {
-        const res = await fetch(source.url!)
-        if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        const textContent = await res.text()
-        if (cancelled) return
-        const result = parseSymbolsXml(textContent, source.fileName)
-        if (result.ok) {
-          docCache.current.set(source.id, result.doc)
-          setDoc(result.doc)
-          setLoadError(null)
-        } else {
-          setDoc(null)
-          setLoadError(result.error)
-        }
-      } catch (e) {
-        if (!cancelled) {
-          setDoc(null)
-          setLoadError({
-            title: `无法加载内置文件 ${source.fileName}`,
-            detail: String(e),
-            suggestions: ['检查网络连接后重试', '或改用"上传文件"加载本地 symbols.xml'],
-          })
-        }
-      } finally {
-        if (!cancelled) setLoading(false)
+    loadSourceDoc(activeId).then((result) => {
+      if (cancelled) return
+      if (result.ok) {
+        setDoc(result.doc)
+        setLoadError(null)
+      } else {
+        setDoc(null)
+        setLoadError(result.error)
       }
-    })()
+      setLoading(false)
+    })
     return () => {
       cancelled = true
     }
-  }, [activeId, sources])
+  }, [activeId, sources, loadSourceDoc])
 
   const selectSource = useCallback((id: string) => {
     setActiveId(id)
@@ -178,8 +194,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
       dismissUploadError,
       selectSource,
       uploadFile,
+      loadSourceDoc,
     }),
-    [sources, activeId, doc, loading, loadError, uploadError, dismissUploadError, selectSource, uploadFile],
+    [sources, activeId, doc, loading, loadError, uploadError, dismissUploadError, selectSource, uploadFile, loadSourceDoc],
   )
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>
