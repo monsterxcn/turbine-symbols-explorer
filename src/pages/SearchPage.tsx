@@ -12,12 +12,8 @@ import {
 } from '../lib/search'
 import { goto, replaceRoute } from '../lib/router'
 import { IconRefresh, IconSearch, IconSparkle, IconUpload } from '../components/icons'
-import {
-  AiChatPanel,
-  AiConfigDialog,
-  useAiChat,
-  type ChatAttachment,
-} from '../components/AiAssistant'
+import { AiChatPanel, AiConfigDialog } from '../components/AiAssistant'
+import { useAiChat, type ChatAttachment } from '../lib/useAiChat'
 
 interface Props {
   doc: SymbolsDoc

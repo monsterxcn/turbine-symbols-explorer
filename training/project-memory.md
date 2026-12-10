@@ -13,7 +13,7 @@
 
 - 目标：制作一个解析联合动力风电机组巴赫曼主控 `symbols.xml` 的纯前端网站。
 - Symbols 类似主控程序数据库，包含配置、状态机、报警、输入输出、参数、状态字和中间变量。
-- `training/data/`：四个不同版本的真实 Symbols XML。
+- `public/data/`：四个不同版本的真实 Symbols XML（原始文件名登记在 `public/data/manifest.json`；`training/data/` 中逐字节相同的副本已移除）。
 - `training/teacher/Symbols文件内容培训.docx`：Symbols 字段、分类和程序表结构说明。
 - `training/teacher/风电机组控制逻辑及相关故障培训（巴赫曼）_unlocked.docx`：控制逻辑、报警等级、
   AlarmCategory 和案例说明。

@@ -3989,7 +3989,7 @@ main.app-main {
   border-right: none;
 }
 
-.seg-item:hover:not(:disabled) {
+.seg-item:hover {
   background: var(--md-surface-container-high);
 }
 
@@ -3997,21 +3997,6 @@ main.app-main {
   background: var(--md-primary-container);
   color: var(--md-on-primary-container);
   font-weight: 600;
-}
-
-.seg-item:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
-.seg-item i {
-  font-style: normal;
-  font-size: 10px;
-  color: var(--md-on-surface-variant);
-  background: var(--md-surface-container-high);
-  border-radius: 999px;
-  padding: 0 6px;
-  line-height: 15px;
 }
 
 /* ---- 说明折叠条目 ---- */
