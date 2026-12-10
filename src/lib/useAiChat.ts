@@ -9,6 +9,8 @@ import { buildAiMessages, buildFollowUpMessage } from './aiContext'
 export interface ChatAttachment {
   name: string
   text: string
+  /** upload：用户上传的文件；diagnosis：检修工具交来的诊断资料（lib/diagnosis.ts） */
+  kind?: 'upload' | 'diagnosis'
 }
 
 export interface ChatTurn {
@@ -35,7 +37,9 @@ export interface AiChat {
 
 const withAttachment = (content: string, attachment?: ChatAttachment | null): string =>
   attachment
-    ? `${content}\n\n【用户上传附件 ${attachment.name}（截取）】\n${attachment.text}`
+    ? attachment.kind === 'diagnosis'
+      ? `${content}\n\n【检修工具提供的诊断资料：${attachment.name}】\n${attachment.text}`
+      : `${content}\n\n【用户上传附件 ${attachment.name}（截取）】\n${attachment.text}`
     : content
 
 interface PersistedChat {

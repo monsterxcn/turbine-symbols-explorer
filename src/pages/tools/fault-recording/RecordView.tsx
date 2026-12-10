@@ -8,6 +8,9 @@ import {
   type FaultCodeBook,
 } from '../../../lib/converter/faultCodes'
 import { loadDeviceDefinition } from '../../../lib/converter/data'
+import { faultRecordingEvidence } from '../../../lib/converter/evidence'
+import { handOffToAi } from '../../../lib/diagnosis'
+import { IconSparkle } from '../../../components/icons'
 import { chosenProfile, rememberProfile, type RecordingFile } from './recordingSession'
 import { FaultCodeCard } from './FaultCodeCard'
 import { WaveformChart } from './WaveformChart'
@@ -72,6 +75,23 @@ export function RecordView({ item, book, onBack, onProfileChange }: Props) {
   const lookup = book ? lookupFaultCode(book, header.side, header.code, profileKey) : null
   const manualKey = book && profileKey ? manualFor(book, profileKey) : null
   const record = current?.record
+  const profile = candidates.find((candidate) => candidate.key === profileKey) ?? null
+
+  /** 预留的 AI 诊断入口：把故障代码、手册条目与录波摘要带到 AI 问答 */
+  const askAi = () => {
+    if (!record) return
+    handOffToAi({
+      source: 'fault-recording',
+      question: '请结合故障代码、手册说明和录波数据，分析这次变频器故障的可能原因，并给出现场排查步骤。',
+      evidence: faultRecordingEvidence(record, {
+        fileName: item.file.name,
+        station: item.station,
+        profile,
+        lookup,
+        manual: lookup ? book?.manuals[lookup.manual] : undefined,
+      }),
+    })
+  }
   const fallbackChannels = record?.channels.filter((channel) => channel.declaredType === 'float' && channel.decoding === 'int32') ?? []
   const missingDefinition = record && (!profileKey || current?.definitionError)
 
@@ -86,6 +106,16 @@ export function RecordView({ item, book, onBack, onProfileChange }: Props) {
             {SIDE_LABEL[header.side].zh} <small>{SIDE_LABEL[header.side].en}</small> · {formatTimestamp(header.timestamp)}
           </span>
         </div>
+        <button
+          type="button"
+          className="flt-ai"
+          onClick={askAi}
+          disabled={!record}
+          title="把故障代码、手册条目与录波摘要带到 AI 问答"
+        >
+          <IconSparkle size={16} />
+          AI 分析
+        </button>
       </div>
 
       <div className="flt-model">

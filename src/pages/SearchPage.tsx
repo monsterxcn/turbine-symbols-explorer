@@ -14,6 +14,7 @@ import { goto, replaceRoute } from '../lib/router'
 import { IconRefresh, IconSearch, IconSparkle, IconUpload } from '../components/icons'
 import { AiChatPanel, AiConfigDialog } from '../components/AiAssistant'
 import { useAiChat, type ChatAttachment } from '../lib/useAiChat'
+import { clearPendingDiagnosis, diagnosisAttachment, peekPendingDiagnosis } from '../lib/diagnosis'
 
 interface Props {
   doc: SymbolsDoc
@@ -156,9 +157,11 @@ function SectionBlock({
  */
 export function SearchPage({ doc, params }: Props) {
   const routeQuery = params[0] ?? ''
+  // 检修工具交来的诊断资料：预填提问与附件，直接进入 AI 问答（用户确认后发送）
+  const [handoff] = useState(peekPendingDiagnosis)
   const [query, setQuery] = useState(routeQuery)
-  const [draft, setDraft] = useState('')
-  const [attachment, setAttachment] = useState<ChatAttachment | null>(null)
+  const [draft, setDraft] = useState(handoff?.question ?? '')
+  const [attachment, setAttachment] = useState<ChatAttachment | null>(() => (handoff ? diagnosisAttachment(handoff) : null))
   const [configOpen, setConfigOpen] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const draftRef = useRef<HTMLTextAreaElement>(null)
@@ -169,8 +172,12 @@ export function SearchPage({ doc, params }: Props) {
   const index = useMemo(() => buildSearchIndex(doc), [doc])
   const chat = useAiChat(doc, index)
   // AI 模式：有会话（含持久化恢复）或用户主动进入（如先传附件）
-  const [aiEntered, setAiEntered] = useState(() => chat.turns.length > 0)
+  const [aiEntered, setAiEntered] = useState(() => chat.turns.length > 0 || Boolean(handoff))
   const aiMode = aiEntered || chat.active
+
+  useEffect(() => {
+    if (handoff) clearPendingDiagnosis(handoff)
+  }, [handoff])
 
   // 外部路由变化（前进/后退、切页恢复）时同步输入框
   useEffect(() => {
