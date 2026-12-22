@@ -486,11 +486,14 @@ PR #1 合并（合并提交 bd4801d）后，用户指出报警逻辑页的“信
 只构建不部署，没有 Vercel 式的每个 PR 独立预览地址；项目默认测试域名需带 token 访问、60 分钟有效；
 每个项目只有 staging / production 两个环境，staging 需改 hosts 指向测试 IP；自定义域名必须是账号下 ESA 站点的
 子域名，选“中国内地”或“全球”加速需 ICP 备案；免费版每项目最多 5 个版本、最多 20 个项目、每天 10 万请求。
-因此方案为 GitHub Actions + esa-cli 1.0.14：main 推送部署到 `turbine-symbols` 项目，本仓库分支 PR 部署到共用的
-`turbine-symbols-pr` 项目（均为各自 production 环境，绑定子域名访问），PR 下维护一条带标记的预览评论；部署前用
-`scripts/esa-prune-versions.mjs`（与 esa-cli 相同的 OpenAPI 调用方式）删除未生效的旧版本，只保留最新 3 个；
-`--no-preview` 避免 token 进入日志；未配置 secrets 时跳过，fork PR 不部署。站点 base 为 `/symbols/`，
-`npm run build:esa` 把产物放到 `.esa/site/symbols/` 并生成根路径跳转页。
+因此方案为 GitHub Actions + esa-cli 1.0.14：最初用 main、PR 两个 ESA 项目（PR 共用一个预览，后部署的覆盖前一个）；
+用户随即要求一个子域名（symbols.<域名>）展示 main，PR 预览放到 `/<hash>/` 下以免互相覆盖，于是改为单个
+`turbine-symbols` 项目（production 环境）：main 用 `--base /` 构建放在根路径，PR 每个提交用 `--base /<短哈希>/`
+构建放在同名目录。ESA 每次部署上传整个目录且无法取回已部署内容，所以整站保存在 `esa-site` 分支（无父提交、
+强制推送）：取出 → `scripts/esa-assemble.mjs` 增量更新并按 `previews.json` 清理（关闭的 PR、每 PR 最新 3 个、
+总数 20）→ 删除未生效的旧版本 → 部署 → `--force-with-lease` 推回，冲突时重新组装部署（最多 3 次）。
+PR 下维护一条带标记的预览评论；`--no-preview` 避免 token 进入日志；未配置 secrets 时跳过，fork PR 不部署。
+注意预览与 main 同源，localStorage（含 AI 配置）共享。
 
 测试：vitest 5，测试放在 `tests/`，由 `tsconfig.test.json` 纳入 `tsc -b`；合成 .flt 字节覆盖解码规则，
 `samples.test.ts` 在本机有样本目录时回归（1280 个：解析 1268、拒绝 12，与此前手工核对一致），CI 上跳过。

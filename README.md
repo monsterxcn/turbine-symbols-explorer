@@ -27,8 +27,9 @@ npm test         # vitest 单元测试（tests/）
   尾部填充、拒绝条件）、`.dev` 地址索引与型号匹配。`tests/converter/samples.test.ts` 在本机存在
   `../observer-native/debug/各版本变频器网关SD卡文件根目录` 时对全部现场样本做回归（CI 上自动跳过，
   也可用环境变量 `FLT_SAMPLES_DIR` 指定样本目录）。
-- **预览部署**（`.github/workflows/preview.yml`）：推送到 main 与本仓库分支的 PR 自动构建并部署到
-  阿里云 ESA「函数和 Pages」，PR 下自动评论预览地址。需要先在阿里云与 GitHub 上做一次性配置，
+- **预览部署**（`.github/workflows/preview.yml`）：部署到阿里云 ESA「函数和 Pages」的同一个域名下，
+  main 在根路径，本仓库分支 PR 的每个提交在 `/<提交短哈希>/`，互不覆盖，PR 下自动评论预览地址；
+  整站保存在 `esa-site` 分支。需要先在阿里云与 GitHub 上做一次性配置，
   步骤见 [docs/preview-deploy.md](docs/preview-deploy.md)；未配置凭据时该工作流自动跳过。
 
 ## 数据源

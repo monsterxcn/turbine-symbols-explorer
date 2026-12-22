@@ -1,9 +1,11 @@
-# 阿里云 ESA「函数和 Pages」预览部署，配置步骤见 docs/preview-deploy.md。
-#   - 推送到 main（或手动运行）：部署到 main 预览项目（默认 turbine-symbols），对应 vars.ESA_MAIN_URL
-#   - 本仓库分支发起的 PR：部署到 PR 预览项目（默认 turbine-symbols-pr），对应 vars.ESA_PR_URL，
-#     并在 PR 下维护一条预览评论。所有 PR 共用这一个预览环境，显示的是最近一次部署。
-# 未配置 secrets.ESA_ACCESS_KEY_ID / ESA_ACCESS_KEY_SECRET 时整个部署跳过，不算失败。
-# fork 发起的 PR 拿不到 secrets，也不部署。
+# 阿里云 ESA「函数和 Pages」部署，配置步骤见 docs/preview-deploy.md。
+# 一个 ESA 项目（默认 turbine-symbols）绑定一个域名（vars.ESA_SITE_URL，例如 https://symbols.example.com）：
+#   - 推送到 main（或在 main 上手动运行）：main 的构建放在根路径 /
+#   - 本仓库分支发起的 PR：每个提交的构建放在 /<提交短哈希>/，互不覆盖；PR 下维护一条预览评论
+# ESA 无法取回已部署的内容，整站（main + 保留的预览）保存在本仓库的 esa-site 分支：
+# 每次取出 → scripts/esa-assemble.mjs 增量更新并清理 → 部署 → 以单个提交强制推回 esa-site。
+# 并发部署靠 --force-with-lease 检测：推回失败说明别的部署先完成，重新取出、组装、部署，最多 3 次。
+# 未配置 secrets.ESA_ACCESS_KEY_ID / ESA_ACCESS_KEY_SECRET 时跳过；fork 发起的 PR 拿不到 secrets，也不部署。
 name: Preview (Alibaba Cloud ESA)
 
 on:
@@ -18,7 +20,7 @@ permissions:
 
 jobs:
   gate:
-    # PR 只部署本仓库分支发起的（fork 拿不到 secrets）；push / 手动运行只认 main，避免其他分支覆盖 main 预览
+    # PR 只部署本仓库分支发起的；push / 手动运行只认 main，避免其他分支覆盖根路径
     if: >-
       (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
       (github.event_name != 'pull_request' && github.ref == 'refs/heads/main')
@@ -42,20 +44,27 @@ jobs:
     needs: gate
     if: needs.gate.outputs.ready == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
-      contents: read
+      # 推回 esa-site 分支
+      contents: write
       pull-requests: write
     concurrency:
-      # 同一个预览项目的部署排队执行，不中途取消（避免留下半个版本）
-      group: esa-preview-${{ github.event_name == 'pull_request' && 'pr' || 'main' }}
-      cancel-in-progress: false
+      # 同一 PR 的新提交取消旧的部署；main 的部署排队执行。不同 PR / main 之间可以并行，冲突由 esa-site 的 lease 检测处理
+      group: esa-deploy-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'main' }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     env:
-      ESA_PROJECT: ${{ github.event_name == 'pull_request' && (vars.ESA_PR_PROJECT || 'turbine-symbols-pr') || (vars.ESA_MAIN_PROJECT || 'turbine-symbols') }}
-      ESA_PR_URL: ${{ vars.ESA_PR_URL }}
-      ESA_MAIN_URL: ${{ vars.ESA_MAIN_URL }}
+      ESA_PROJECT: ${{ vars.ESA_PROJECT || 'turbine-symbols' }}
+      ESA_SITE_URL: ${{ vars.ESA_SITE_URL }}
+      MODE: ${{ github.event_name == 'pull_request' && 'preview' || 'main' }}
       COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       PR_NUMBER: ${{ github.event.pull_request.number }}
+      BRANCH: ${{ github.head_ref || github.ref_name }}
+      PREVIEWS_PER_PR: ${{ vars.ESA_PREVIEWS_PER_PR || '3' }}
+      PREVIEWS_MAX: ${{ vars.ESA_PREVIEWS_MAX || '20' }}
+      SITE_BRANCH: esa-site
+      SITE_DIR: .esa/site
+      BUILD_DIR: .esa/build
       ESA_TOOLS_DIR: .esa/tools
       ESA_NO_UPDATE_CHECK: '1'
     steps:
@@ -73,35 +82,73 @@ jobs:
 
       - run: npm ci
 
-      - name: Build site for ESA
-        run: npm run build:esa
+      - name: Build
+        run: |
+          preview_id="${COMMIT_SHA:0:7}"
+          echo "PREVIEW_ID=$preview_id" >> "$GITHUB_ENV"
+          if [ "$MODE" = "main" ]; then base="/"; else base="/$preview_id/"; fi
+          npx vite build --base "$base" --outDir "$BUILD_DIR" --emptyOutDir
 
       - name: Install ESA CLI
         run: npm install --prefix "$ESA_TOOLS_DIR" --no-save --no-audit --no-fund esa-cli@1.0.14 @alicloud/openapi-client@0.4.15
 
-      - name: Prune old ESA versions
+      - name: Assemble, deploy and save site
+        id: deploy
         env:
+          GH_TOKEN: ${{ github.token }}
           ESA_ACCESS_KEY_ID: ${{ secrets.ESA_ACCESS_KEY_ID }}
           ESA_ACCESS_KEY_SECRET: ${{ secrets.ESA_ACCESS_KEY_SECRET }}
           ESA_KEEP_VERSIONS: ${{ vars.ESA_KEEP_VERSIONS || '3' }}
-        run: node scripts/esa-prune-versions.mjs
-
-      - name: Deploy to ESA
-        id: deploy
-        env:
-          ESA_ACCESS_KEY_ID: ${{ secrets.ESA_ACCESS_KEY_ID }}
-          ESA_ACCESS_KEY_SECRET: ${{ secrets.ESA_ACCESS_KEY_SECRET }}
         run: |
-          if [ -n "$PR_NUMBER" ]; then description="PR #$PR_NUMBER ${COMMIT_SHA:0:7}"; else description="main ${COMMIT_SHA:0:7}"; fi
-          # --no-preview：不在日志里输出带访问 token 的临时预览链接
-          "$ESA_TOOLS_DIR/node_modules/.bin/esa-cli" deploy \
-            --name "$ESA_PROJECT" \
-            --assets ./.esa/site \
-            --environment production \
-            --description "$description" \
-            --no-preview
+          set -euo pipefail
+          if [ "$MODE" = "main" ]; then description="main ${COMMIT_SHA:0:7}"; else description="PR #$PR_NUMBER ${COMMIT_SHA:0:7}"; fi
+          # 当前开放的 PR，用于删除已关闭 PR 的预览；查询失败时只按数量清理
+          if open_prs="$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 200 --json number --jq '.[].number')"; then
+            OPEN_PRS="$(echo $open_prs $PR_NUMBER)"
+            export OPEN_PRS
+          else
+            echo "::warning::查询开放的 PR 失败，本次不按 PR 状态清理预览"
+          fi
+          index="$RUNNER_TEMP/esa-site.index"
 
-      - name: Report preview
+          for attempt in 1 2 3; do
+            rm -rf "$SITE_DIR" && mkdir -p "$SITE_DIR"
+            # 分支不存在（首次部署，ls-remote 返回 2）时从空目录开始；其他错误直接失败，避免部署出缺内容的整站
+            if git ls-remote --exit-code --heads origin "$SITE_BRANCH" > /dev/null; then
+              git fetch --quiet origin "$SITE_BRANCH"
+              base_commit="$(git rev-parse FETCH_HEAD)"
+              git archive "$base_commit" | tar -x -C "$SITE_DIR"
+            else
+              rc=$?
+              if [ "$rc" -ne 2 ]; then echo "::error::读取 $SITE_BRANCH 分支失败（git ls-remote 退出码 $rc）"; exit 1; fi
+              base_commit=""
+            fi
+
+            node scripts/esa-assemble.mjs
+            node scripts/esa-prune-versions.mjs
+            # --no-preview：不在日志里输出带访问 token 的临时预览链接
+            "$ESA_TOOLS_DIR/node_modules/.bin/esa-cli" deploy \
+              --name "$ESA_PROJECT" \
+              --assets "./$SITE_DIR" \
+              --environment production \
+              --description "$description" \
+              --no-preview
+
+            # 整站作为一个无父提交保存到 esa-site（不累积历史；相同的数据文件在 git 里只存一份）
+            rm -f "$index"
+            (cd "$SITE_DIR" && GIT_INDEX_FILE="$index" git --git-dir="$GITHUB_WORKSPACE/.git" --work-tree=. add -A -f -- .)
+            tree="$(GIT_INDEX_FILE="$index" git write-tree)"
+            commit="$(git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit-tree "$tree" -m "site: $description")"
+            if git push --force-with-lease="refs/heads/$SITE_BRANCH:$base_commit" origin "$commit:refs/heads/$SITE_BRANCH"; then
+              exit 0
+            fi
+            echo "::notice::$SITE_BRANCH 已被其他部署更新，重新取出并部署（第 $attempt 次）"
+          done
+          echo "::error::$SITE_BRANCH 连续 3 次被其他部署抢先更新，本次部署可能被覆盖，请重新运行"
+          exit 1
+
+      - name: Report
         if: always() && steps.deploy.outcome != 'skipped'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -109,31 +156,33 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           if [ "$OUTCOME" = "success" ]; then status="✅ 已部署"; else status="❌ 部署失败，见运行日志"; fi
-          if [ -n "$PR_NUMBER" ]; then base_url="$ESA_PR_URL"; else base_url="$ESA_MAIN_URL"; fi
-          if [ -n "$base_url" ]; then
-            address="${base_url%/}/symbols/"
-          else
-            address="未配置访问地址（仓库变量 ESA_PR_URL / ESA_MAIN_URL），可在 ESA 控制台「函数和Pages → $ESA_PROJECT」查看"
-          fi
+          site="${ESA_SITE_URL%/}"
+          link() { if [ -n "$site" ]; then echo "$site$1"; else echo "\`$1\`（未配置仓库变量 ESA_SITE_URL）"; fi; }
           {
             echo "<!-- esa-preview -->"
-            echo "### 预览环境（阿里云 ESA）"
+            echo "### 预览（阿里云 ESA）"
             echo ""
             echo "| 项 | 值 |"
             echo "| --- | --- |"
             echo "| 状态 | $status |"
-            echo "| 地址 | $address |"
-            echo "| 提交 | \`${COMMIT_SHA:0:7}\` |"
-            echo "| ESA 项目 | \`$ESA_PROJECT\` |"
+            if [ "$MODE" = "preview" ]; then echo "| 本次提交 \`$PREVIEW_ID\` | $(link "/$PREVIEW_ID/") |"; fi
+            echo "| main | $(link /) |"
             echo "| 运行日志 | $RUN_URL |"
-            if [ -n "$PR_NUMBER" ]; then
+            if [ "$MODE" = "preview" ] && [ -f "$SITE_DIR/previews.json" ]; then
+              others="$(jq -r --argjson pr "$PR_NUMBER" --arg id "$PREVIEW_ID" \
+                '.previews[] | select(.pr == $pr and .id != $id) | .id' "$SITE_DIR/previews.json")"
+              if [ -n "$others" ]; then
+                echo ""
+                echo "本 PR 仍保留的较早提交："
+                for id in $others; do echo "- \`$id\` $(link "/$id/")"; done
+              fi
               echo ""
-              echo "所有 PR 共用这一个预览环境，显示的是最近一次部署；其他 PR 有新提交后会被覆盖。"
+              echo "每个 PR 保留最新 $PREVIEWS_PER_PR 个提交的预览，PR 关闭后在下一次部署时删除。"
             fi
           } > preview-comment.md
           cat preview-comment.md >> "$GITHUB_STEP_SUMMARY"
 
-          if [ -n "$PR_NUMBER" ]; then
+          if [ "$MODE" = "preview" ]; then
             existing=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --paginate \
               --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- esa-preview -->"))) | .id' | tail -n 1)
             if [ -n "$existing" ]; then
