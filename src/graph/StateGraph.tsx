@@ -257,11 +257,7 @@ export function StateGraph({ doc, machine, lockedState, onLockChange, insetRight
 
   return (
     <div ref={wrapRef} className="graph-wrap" aria-label={`${machine} 状态机转换图`}>
-      <canvas
-        ref={canvasRef}
-        role="img"
-        aria-label={`${machine} 状态机转换图，共 ${graph.nodes.length} 个状态；可在左上角切换为“表”视图用键盘浏览`}
-      />
+      <canvas ref={canvasRef} />
     </div>
   )
 }
