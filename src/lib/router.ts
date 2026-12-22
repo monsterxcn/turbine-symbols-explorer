@@ -19,18 +19,19 @@ export function parseHash(): Route {
   return { page, segs: parts.slice(1) }
 }
 
-const toHash = (page: Route['page'], ...segs: (string | undefined)[]) =>
+/** 站内哈希链接（用于 <a href> 与跳转） */
+export const hrefFor = (page: Route['page'], ...segs: (string | undefined)[]) =>
   `#/${[page, ...segs.filter((s): s is string => Boolean(s))].map(encodeURIComponent).join('/')}`
 
 /** 跳转（压入历史，用于跨页/进入二级菜单） */
 export function goto(page: Route['page'], ...segs: (string | undefined)[]) {
-  window.location.hash = toHash(page, ...segs)
+  window.location.hash = hrefFor(page, ...segs)
 }
 
 /** 原地更新（不压历史，用于页内锁定/选中变化） */
 export function replaceRoute(page: Route['page'], ...segs: (string | undefined)[]) {
   const url = new URL(window.location.href)
-  url.hash = toHash(page, ...segs)
+  url.hash = hrefFor(page, ...segs)
   history.replaceState(null, '', url)
   // replaceState 不触发 hashchange，手动派发保持 Router 同步
   window.dispatchEvent(new HashChangeEvent('hashchange'))

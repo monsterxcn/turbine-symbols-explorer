@@ -1,22 +1,13 @@
 import type { Channel, SymbolsDoc } from '../types'
 import { baseEngineeringUnit, displayEngineeringUnit } from './units'
-import { channelGroup, channelZh } from './channels'
+import { channelZh } from './channels'
+import { channelGroup } from './channelTypes'
+import { extractRefs } from './channelRefs'
 
 const GROUP_ZH = {
   param: '参数', input: '原始输入', output: '物理输出', calcInput: '运算输入',
   calcOutput: '逻辑输出', derived: '中间变量', state: '状态变量', user: '用户命令',
   alarm: '报警变量', other: '变量',
-}
-
-function refsOf(code: string, doc: SymbolsDoc): string[] {
-  const refs = new Set<string>()
-  const re = /\b([A-Z]{1,3})_(?:Get|Set)?([A-Za-z0-9_]+)(?:\(\))?/g
-  let match: RegExpExecArray | null
-  while ((match = re.exec(code))) {
-    const name = `${match[1]}_${match[2]}`
-    if (doc.channelIndex.has(name)) refs.add(name)
-  }
-  return [...refs]
 }
 
 function refLabel(name: string, doc: SymbolsDoc): string {
@@ -70,7 +61,7 @@ export function describeExpressionEffect(
   channel: Channel,
   doc: SymbolsDoc,
 ): string {
-  const refs = refsOf(code, doc)
+  const refs = extractRefs(code, doc)
   const target = channelZh(channel) || channel.Name || '当前变量'
   const source = refs.length
     ? refs.map((name) => refLabel(name, doc)).join('、')

@@ -2,26 +2,34 @@ import { useSyncExternalStore } from 'react'
 
 /** 全站系统配置（持久化于 localStorage，跨会话生效） */
 export type ThemeMode = 'system' | 'light' | 'dark'
-export type StateGraphMode = '2d' | '3d'
 export type AlarmDetailLayout = 'sidebar' | 'page'
 export type TraceLayout = 'collapse' | 'tree'
 
 export interface AppSettings {
   /** 页面色彩模式 */
   theme: ThemeMode
-  /** 状态逻辑绘图形式（3d 规划中） */
-  stateGraph: StateGraphMode
-  /** 报警逻辑详情布局（独立页规划中） */
+  /** 报警逻辑详情布局：侧边栏 / 独立页 */
   alarmDetail: AlarmDetailLayout
-  /** 报警逻辑溯源布局（图形树规划中） */
+  /** 报警信号溯源布局：折叠式列表 / 从左到右的树状图 */
   traceLayout: TraceLayout
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'system',
-  stateGraph: '2d',
   alarmDetail: 'sidebar',
-  traceLayout: 'collapse',
+  traceLayout: 'tree',
+}
+
+const ALLOWED: { [K in keyof AppSettings]: readonly AppSettings[K][] } = {
+  theme: ['system', 'light', 'dark'],
+  alarmDetail: ['sidebar', 'page'],
+  traceLayout: ['collapse', 'tree'],
+}
+
+/** 逐项校验：只取当前仍存在的设置项与取值，其余回退默认值 */
+function pick<K extends keyof AppSettings>(saved: Partial<AppSettings>, key: K): AppSettings[K] {
+  const value = saved[key]
+  return value !== undefined && ALLOWED[key].includes(value) ? value : DEFAULT_SETTINGS[key]
 }
 
 const STORAGE_KEY = 'pts.settings'
@@ -29,7 +37,10 @@ const STORAGE_KEY = 'pts.settings'
 function load(): AppSettings {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw) return { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<AppSettings>) }
+    if (raw) {
+      const saved = JSON.parse(raw) as Partial<AppSettings>
+      return { theme: pick(saved, 'theme'), alarmDetail: pick(saved, 'alarmDetail'), traceLayout: pick(saved, 'traceLayout') }
+    }
   } catch {
     /* 配置损坏时回退默认值 */
   }

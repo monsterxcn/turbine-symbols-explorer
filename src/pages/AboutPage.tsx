@@ -10,7 +10,6 @@ import {
   updateSettings,
   useSettings,
   type AlarmDetailLayout,
-  type StateGraphMode,
   type ThemeMode,
   type TraceLayout,
 } from '../lib/settings'
@@ -24,8 +23,6 @@ interface Props {
 interface SegOption<T extends string> {
   value: T
   label: string
-  /** 已列入规划、尚未实现的选项：可见但不可选 */
-  planned?: boolean
 }
 
 function SettingRow<T extends string>({
@@ -52,14 +49,11 @@ function SettingRow<T extends string>({
           <button
             key={option.value}
             className={`seg-item${value === option.value ? ' active' : ''}`}
-            disabled={option.planned}
             aria-checked={value === option.value}
             role="radio"
-            title={option.planned ? '规划中，敬请期待' : undefined}
             onClick={() => onChange(option.value)}
           >
             {option.label}
-            {option.planned && <i>规划中</i>}
           </button>
         ))}
       </div>
@@ -130,36 +124,6 @@ export function AboutPage({ doc }: Props) {
         {/* ---------- 系统配置 ---------- */}
         <section className="about-section">
           <h2>系统配置 <span className="en">Settings</span></h2>
-          <SettingRow<StateGraphMode>
-            zh="状态逻辑绘图形式"
-            en="State Graph"
-            value={settings.stateGraph}
-            options={[
-              { value: '2d', label: '2D 粒子图' },
-              { value: '3d', label: '3D', planned: true },
-            ]}
-            onChange={(value) => updateSettings({ stateGraph: value })}
-          />
-          <SettingRow<AlarmDetailLayout>
-            zh="报警逻辑详情布局"
-            en="Alarm Detail"
-            value={settings.alarmDetail}
-            options={[
-              { value: 'sidebar', label: '侧边栏' },
-              { value: 'page', label: '单页', planned: true },
-            ]}
-            onChange={(value) => updateSettings({ alarmDetail: value })}
-          />
-          <SettingRow<TraceLayout>
-            zh="报警逻辑溯源布局"
-            en="Trace Layout"
-            value={settings.traceLayout}
-            options={[
-              { value: 'collapse', label: '折叠式' },
-              { value: 'tree', label: '树状图', planned: true },
-            ]}
-            onChange={(value) => updateSettings({ traceLayout: value })}
-          />
           <SettingRow<ThemeMode>
             zh="页面色彩模式"
             en="Color Mode"
@@ -170,6 +134,26 @@ export function AboutPage({ doc }: Props) {
               { value: 'dark', label: '深色' },
             ]}
             onChange={(value) => updateSettings({ theme: value })}
+          />
+          <SettingRow<AlarmDetailLayout>
+            zh="报警逻辑详情布局"
+            en="Alarm Detail"
+            value={settings.alarmDetail}
+            options={[
+              { value: 'sidebar', label: '侧边栏' },
+              { value: 'page', label: '独立页' },
+            ]}
+            onChange={(value) => updateSettings({ alarmDetail: value })}
+          />
+          <SettingRow<TraceLayout>
+            zh="报警逻辑溯源布局"
+            en="Signal Trace"
+            value={settings.traceLayout}
+            options={[
+              { value: 'collapse', label: '折叠式' },
+              { value: 'tree', label: '树状图' },
+            ]}
+            onChange={(value) => updateSettings({ traceLayout: value })}
           />
           <div className="setting-row">
             <div className="setting-label">
@@ -202,7 +186,7 @@ export function AboutPage({ doc }: Props) {
             </div>
           </div>
           <p className="about-note">
-            配置保存在本浏览器中；标记"规划中"的选项将在对应功能上线后开放。
+            配置保存在本浏览器中。
             AI 接口为 OpenAI 兼容协议（浏览器直发请求，需允许 CORS），提问时自动注入
             symbols 程序逻辑、领域知识与对应主控品牌的检修经验。
           </p>

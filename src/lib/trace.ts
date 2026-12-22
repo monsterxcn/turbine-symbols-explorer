@@ -1,58 +1,6 @@
 import type { Channel, SymbolsDoc } from '../types'
-
-/** 通道前缀 → 种类 */
-export type ChannelKind =
-  | 'alarm' // A_
-  | 'raw' // I_ / O_ 物理量
-  | 'calc' // CI_ / CO_ 运算量
-  | 'derived' // D_
-  | 'param' // P_
-  | 'state' // S_
-  | 'user' // UC_
-  | 'other'
-
-export function channelKind(name: string): ChannelKind {
-  if (name.startsWith('A_')) return 'alarm'
-  if (name.startsWith('I_') || name.startsWith('O_')) return 'raw'
-  if (name.startsWith('CI_') || name.startsWith('CO_')) return 'calc'
-  if (name.startsWith('D_')) return 'derived'
-  if (name.startsWith('P_')) return 'param'
-  if (name.startsWith('S_')) return 'state'
-  if (name.startsWith('UC_')) return 'user'
-  return 'other'
-}
-
-export const KIND_LABEL: Record<ChannelKind, { zh: string; en: string }> = {
-  alarm: { zh: '报警', en: 'Alarm' },
-  raw: { zh: '物理量', en: 'Raw IO' },
-  calc: { zh: '运算量', en: 'Calc IO' },
-  derived: { zh: '中间变量', en: 'Derived' },
-  param: { zh: '参数', en: 'Param' },
-  state: { zh: '状态字', en: 'State' },
-  user: { zh: '用户命令', en: 'User Cmd' },
-  other: { zh: '变量', en: 'Channel' },
-}
-
-/**
- * 从表达式中提取引用的通道名。
- * `X_GetYyy()` / `X_SetYyy(...)` → `X_Yyy`；也兼容直接写通道名的场合。
- */
-export function extractRefs(expr: string | undefined, doc: SymbolsDoc): string[] {
-  if (!expr) return []
-  const found = new Set<string>()
-  const re = /\b([A-Z]{1,3})_(Get|Set)?([A-Za-z0-9_]+)/g
-  let m: RegExpExecArray | null
-  while ((m = re.exec(expr))) {
-    const name = `${m[1]}_${m[3]}`
-    if (doc.channelIndex.has(name)) found.add(name)
-    else {
-      // 无 Get/Set 直写形式
-      const raw = `${m[1]}_${m[2] ?? ''}${m[3]}`
-      if (doc.channelIndex.has(raw)) found.add(raw)
-    }
-  }
-  return [...found]
-}
+import { channelKind, type ChannelKind } from './channelTypes'
+import { extractRefs } from './channelRefs'
 
 /** 取得通道自身的定义表达式（用于继续向上游溯源） */
 export function definingExpression(ch: Channel): { label: string; expr: string } | null {
@@ -150,9 +98,15 @@ export function buildTrace(doc: SymbolsDoc, rootName: string): TraceNode {
   return build(rootName, new Set(), 0)
 }
 
-/** 构建反向引用图，只保留最终能够到达 A_ 报警通道的下游路径。 */
-export function buildAlarmImpact(doc: SymbolsDoc, rootName: string): ImpactNode {
-  const downstream = new Map<string, Map<string, string>>()
+/** 反向引用图：通道 → {引用它的下游通道 → 下游采用的定义表达式}，只依赖文档本身，按文档缓存 */
+type DownstreamGraph = Map<string, Map<string, string>>
+
+const DOWNSTREAM_CACHE = new WeakMap<SymbolsDoc, DownstreamGraph>()
+
+function downstreamGraph(doc: SymbolsDoc): DownstreamGraph {
+  const cached = DOWNSTREAM_CACHE.get(doc)
+  if (cached) return cached
+  const downstream: DownstreamGraph = new Map()
   const impactExpressions = (channel: Channel): string[] => [
     channel.AlarmCondition,
     channel.Expression,
@@ -178,6 +132,13 @@ export function buildAlarmImpact(doc: SymbolsDoc, rootName: string): ImpactNode 
       }
     }
   }
+  DOWNSTREAM_CACHE.set(doc, downstream)
+  return downstream
+}
+
+/** 构建反向引用图，只保留最终能够到达 A_ 报警通道的下游路径。 */
+export function buildAlarmImpact(doc: SymbolsDoc, rootName: string): ImpactNode {
+  const downstream = downstreamGraph(doc)
 
   const reachMemo = new Map<string, boolean>()
   const canReachAlarm = (name: string, visiting: Set<string>): boolean => {
@@ -242,15 +203,4 @@ export function buildAlarmImpact(doc: SymbolsDoc, rootName: string): ImpactNode 
   }
 
   return build(rootName, new Set(), 0)
-}
-
-/** 状态常量（如 PitchSystemPowerUp）→ {machine, state}，用于表达式内跳转 */
-export function buildStateConstIndex(doc: SymbolsDoc): Map<string, { machine: string; state: string }> {
-  const map = new Map<string, { machine: string; state: string }>()
-  for (const [machine, idx] of doc.stateIndex) {
-    for (const name of idx.keys()) {
-      map.set(`${machine}${name}`, { machine, state: name })
-    }
-  }
-  return map
 }

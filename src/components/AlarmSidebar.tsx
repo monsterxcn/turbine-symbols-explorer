@@ -6,7 +6,7 @@ import { formatCode } from '../lib/format'
 import { ALARM_RESET_ZH, composeZh, responseZh } from '../lib/zh'
 import { IconClose } from './icons'
 import { Expr } from './Expr'
-import { TraceTree } from './TraceTree'
+import { SignalTrace } from './SignalTrace'
 import { TruncScroll } from './TruncScroll'
 import { AlarmCategoryBadge } from './AlarmCategoryBadge'
 
@@ -98,7 +98,7 @@ export function AlarmSidebar({ doc, alarm, onClose }: Props) {
                 <h3>
                   信号溯源 <span className="en">Signal Trace</span>
                 </h3>
-                <TraceTree root={trace} doc={doc} />
+                <SignalTrace root={trace} doc={doc} compact />
               </section>
             )}
 

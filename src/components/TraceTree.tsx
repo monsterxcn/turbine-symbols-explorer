@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { SymbolsDoc } from '../types'
-import { KIND_LABEL, type TraceNode } from '../lib/trace'
+import type { TraceNode } from '../lib/trace'
+import { KIND_LABEL } from '../lib/channelTypes'
 import { channelZh } from '../lib/channels'
 import { formatCode } from '../lib/format'
 import { gotoChannel } from '../lib/channelNavigation'
