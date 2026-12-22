@@ -92,11 +92,11 @@ export function FlowViewport({ width, height, label, align = 'start', focusY, cl
     return () => cancelAnimationFrame(frame)
   }, [align, focusY, width, height, expanded])
 
-  // 鼠标按住空白处拖动平移（触屏保持原生滚动；按钮、表达式标记与节点说明不触发）
+  // 鼠标按住空白处拖动平移（触屏保持原生滚动；按钮与表达式标记不触发）
   const panRef = useRef<{ x: number; y: number; left: number; top: number } | null>(null)
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.pointerType !== 'mouse' || event.button !== 0) return
-    if ((event.target as Element).closest('button, [role="button"], .trace-flow-meta')) return
+    if ((event.target as Element).closest('button, [role="button"]')) return
     const viewport = event.currentTarget
     panRef.current = { x: event.clientX, y: event.clientY, left: viewport.scrollLeft, top: viewport.scrollTop }
     viewport.setPointerCapture(event.pointerId)

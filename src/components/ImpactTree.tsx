@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useId, useMemo } from 'react'
 import type { SymbolsDoc } from '../types'
 import type { ImpactCompanion, ImpactNode } from '../lib/trace'
 import { KIND_LABEL } from '../lib/channelTypes'
@@ -23,20 +23,31 @@ interface LayoutNode {
   depth: number
 }
 
+/**
+ * impact：报警影响路径，当前变量为根放在最左列，向右逐级到达报警；
+ * trace：信号溯源，报警为根放在最右列，上游逐级向左展开，箭头最终指向报警。
+ * 两种模式只有列的方向不同，节点、连线、表达式标记和视口完全相同。
+ */
+export type FlowMode = 'impact' | 'trace'
+
 interface LayoutEdge {
+  /** 箭头起点（上游）与终点（下游），始终从左指向右 */
   source: LayoutNode
   target: LayoutNode
   expression: string
+  /** 表达式所属的下游变量（用于显示其滤波设置） */
+  owner: LayoutNode
 }
 
 interface ImpactLayout {
   nodes: LayoutNode[]
   edges: LayoutEdge[]
+  root: LayoutNode
   width: number
   height: number
 }
 
-function layoutImpactTree(root: ImpactNode): ImpactLayout {
+function layoutImpactTree(root: ImpactNode, mode: FlowMode): ImpactLayout {
   const nodes: LayoutNode[] = []
   const edges: LayoutEdge[] = []
   let nextId = 0
@@ -49,21 +60,25 @@ function layoutImpactTree(root: ImpactNode): ImpactLayout {
     const y = children.length
       ? children.reduce((sum, child) => sum + child.y, 0) / children.length
       : PADDING + NODE_HEIGHT / 2 + leafIndex++ * Y_GAP
-    const item: LayoutNode = {
-      id: nextId++,
-      node,
-      x: PADDING + NODE_WIDTH / 2 + depth * X_GAP,
-      y,
-      depth,
-    }
+    const item: LayoutNode = { id: nextId++, node, x: 0, y, depth }
     nodes.push(item)
     for (const child of children) {
-      edges.push({ source: item, target: child, expression: child.node.viaExpression || '' })
+      // 影响路径：父 → 子，表达式属于下游的子节点；溯源：子（上游）→ 父，表达式属于父节点
+      const expression = child.node.viaExpression || ''
+      edges.push(
+        mode === 'trace'
+          ? { source: child, target: item, expression, owner: item }
+          : { source: item, target: child, expression, owner: child },
+      )
     }
     return item
   }
 
-  visit(root, 0)
+  const rootItem = visit(root, 0)
+  for (const item of nodes) {
+    const column = mode === 'trace' ? maxDepth - item.depth : item.depth
+    item.x = PADDING + NODE_WIDTH / 2 + column * X_GAP
+  }
 
   let minY = Number.POSITIVE_INFINITY
   let maxY = Number.NEGATIVE_INFINITY
@@ -87,6 +102,7 @@ function layoutImpactTree(root: ImpactNode): ImpactLayout {
   return {
     nodes,
     edges,
+    root: rootItem,
     width: PADDING * 2 + NODE_WIDTH + maxDepth * X_GAP,
     height: Math.max(190, maxY + PADDING),
   }
@@ -145,15 +161,24 @@ function CompanionBadge({
   )
 }
 
-export function ImpactTree({ root, doc }: { root: ImpactNode; doc: SymbolsDoc }) {
-  const layout = useMemo(() => layoutImpactTree(root), [root])
+/** 因果图：报警影响路径（默认）或信号溯源（mode="trace"，根节点为报警、放在最右侧） */
+export function ImpactTree({ root, doc, mode = 'impact' }: { root: ImpactNode; doc: SymbolsDoc; mode?: FlowMode }) {
+  const layout = useMemo(() => layoutImpactTree(root, mode), [root, mode])
+  const arrowId = `impact-arrow-${useId().replace(/:/g, '')}`
   if (root.children.length === 0) return null
 
+  const trace = mode === 'trace'
   return (
-    <FlowViewport width={layout.width} height={layout.height} label="报警影响路径">
+    <FlowViewport
+      width={layout.width}
+      height={layout.height}
+      label={trace ? '信号溯源' : '报警影响路径'}
+      align={trace ? 'end' : 'start'}
+      focusY={trace ? layout.root.y : undefined}
+    >
       <svg className="impact-lines" width={layout.width} height={layout.height} aria-hidden>
         <defs>
-          <marker id="impact-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <marker id={arrowId} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
             <path d="M 0 0 L 10 5 L 0 10 z" />
           </marker>
         </defs>
@@ -162,7 +187,7 @@ export function ImpactTree({ root, doc }: { root: ImpactNode; doc: SymbolsDoc })
             key={`${edge.source.id}-${edge.target.id}`}
             className={`impact-edge ${kindClass(edge.target.node.kind)}`}
             d={edgePath(edge.source, edge.target)}
-            markerEnd="url(#impact-arrow)"
+            markerEnd={`url(#${arrowId})`}
           />
         ))}
         {layout.nodes.flatMap((target) =>
@@ -175,7 +200,7 @@ export function ImpactTree({ root, doc }: { root: ImpactNode; doc: SymbolsDoc })
                 key={`${target.id}-${companion.name}-${index}`}
                 className={`impact-companion-edge ${kindClass(companion.kind)}`}
                 d={`M ${position.x} ${position.y} C ${position.x + bend} ${position.y}, ${tx - bend} ${target.y}, ${tx} ${target.y}`}
-                markerEnd="url(#impact-arrow)"
+                markerEnd={`url(#${arrowId})`}
               />
             )
           }),
@@ -190,7 +215,7 @@ export function ImpactTree({ root, doc }: { root: ImpactNode; doc: SymbolsDoc })
             x={(edge.source.x + NODE_WIDTH / 2 + edge.target.x - NODE_WIDTH / 2) / 2}
             y={(edge.source.y + edge.target.y) / 2}
             expression={edge.expression}
-            filterChannel={edge.target.node.channel}
+            filterChannel={edge.owner.node.channel}
             doc={doc}
           />
         )
