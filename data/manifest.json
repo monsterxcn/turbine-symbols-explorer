@@ -1,0 +1,34 @@
+{
+  "files": [
+    {
+      "id": "v20.5-8277",
+      "label": "V20.5 · 121 · 2025-03",
+      "fileName": "symbols.[V20.5_A_2.0_121_Bn_20250319_SSXZD_8277].xml",
+      "url": "data/symbols_V20.5_121_20250319_8277.xml"
+    },
+    {
+      "id": "v20.1-821e",
+      "label": "V20.1 · 115 · 2024-12",
+      "fileName": "symbols.[V20.1_A_2.0_115_Bn_20241212_SSBZZ_821E].xml",
+      "url": "data/symbols_V20.1_115_20241212_821E.xml"
+    },
+    {
+      "id": "v20.1-81aa",
+      "label": "V20.1 · 103 · 2023-07",
+      "fileName": "symbols.[V20.1_A_2.0_103_Bn_20230730_SS_81AA].xml",
+      "url": "data/symbols_V20.1_103_20230730_81AA.xml"
+    },
+    {
+      "id": "v2.0-8024",
+      "label": "V2.0 · 121H · 2022-08",
+      "fileName": "symbols.[V2.0_121H_Hd1_Bn_1502_003_003_211020_LJQH(TF)_20220805_XNDQ_LJQH_8024].xml",
+      "url": "data/symbols_V2.0_121H_20220805_8024.xml"
+    },
+    {
+      "id": "v1-7mw-beckhoff",
+      "label": "V1 · 7MW · 2026-06 · 测试",
+      "fileName": "symbols.[V1_20260624-7MW].xml",
+      "url": "data/symbols_V1_7MW_20260624.xml"
+    }
+  ]
+}
