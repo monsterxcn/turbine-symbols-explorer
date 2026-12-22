@@ -6,7 +6,13 @@ import { CHANNEL_GROUPS, channelsInGroup } from '../lib/channels'
 import { ALARM_CATEGORY_ZH } from '../lib/zh'
 import { loadAiProfiles, setActiveAiProfile } from '../lib/ai'
 import { AiConfigDialog } from '../components/AiAssistant'
-import { updateSettings, useSettings, type ThemeMode } from '../lib/settings'
+import {
+  updateSettings,
+  useSettings,
+  type AlarmDetailLayout,
+  type ThemeMode,
+  type TraceLayout,
+} from '../lib/settings'
 
 interface Props {
   doc: SymbolsDoc
@@ -128,6 +134,26 @@ export function AboutPage({ doc }: Props) {
               { value: 'dark', label: '深色' },
             ]}
             onChange={(value) => updateSettings({ theme: value })}
+          />
+          <SettingRow<AlarmDetailLayout>
+            zh="报警逻辑详情布局"
+            en="Alarm Detail"
+            value={settings.alarmDetail}
+            options={[
+              { value: 'sidebar', label: '侧边栏' },
+              { value: 'page', label: '独立页' },
+            ]}
+            onChange={(value) => updateSettings({ alarmDetail: value })}
+          />
+          <SettingRow<TraceLayout>
+            zh="报警逻辑溯源布局"
+            en="Signal Trace"
+            value={settings.traceLayout}
+            options={[
+              { value: 'collapse', label: '折叠式' },
+              { value: 'tree', label: '树状图' },
+            ]}
+            onChange={(value) => updateSettings({ traceLayout: value })}
           />
           <div className="setting-row">
             <div className="setting-label">

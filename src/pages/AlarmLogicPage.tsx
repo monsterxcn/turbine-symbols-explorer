@@ -8,6 +8,8 @@ import { AlarmSidebar } from '../components/AlarmSidebar'
 import { IconSearch } from '../components/icons'
 import { normalizeSearchText } from '../lib/translations'
 import { rowActivation } from '../lib/a11y'
+import { useSettings } from '../lib/settings'
+import { ChannelDetail } from './params/ChannelDetail'
 
 interface Props {
   doc: SymbolsDoc
@@ -18,9 +20,11 @@ interface Props {
 /**
  * 报警逻辑页。路由即状态：#/alarms/<category>/<alarmName>
  * 进入时展示报警分类（AlarmCategory）卡片；点击后吸顶，
- * 下方为该分类的报警表格，点击行在侧边栏展示详情与溯源链。
+ * 下方为该分类的报警表格，点击行在侧边栏展示详情与溯源链；
+ * 系统配置“报警逻辑详情布局”为独立页时，点击行改为整页显示报警变量详情。
  */
 export function AlarmLogicPage({ doc, params }: Props) {
+  const { alarmDetail } = useSettings()
   const groups = useMemo(() => collectAlarms(doc), [doc])
   const category = params[0] && groups.some((g) => g.category === params[0]) ? params[0] : null
   const group = groups.find((g) => g.category === category)
@@ -65,6 +69,20 @@ export function AlarmLogicPage({ doc, params }: Props) {
           <span className="ph-en">Alarm Logic</span>
         </div>
         <div className="center-note">当前文件未解析到任何报警通道（A_xx）。</div>
+      </div>
+    )
+  }
+
+  if (category && selected && alarmDetail === 'page') {
+    return (
+      <div className="page page-params">
+        <ChannelDetail
+          doc={doc}
+          name={selected.name}
+          channel={selected.channel}
+          onBack={() => replaceRoute('alarms', category)}
+          backLabel={`返回${ALARM_CATEGORY_ZH[category]?.zh ?? category}报警列表`}
+        />
       </div>
     )
   }
@@ -179,11 +197,13 @@ export function AlarmLogicPage({ doc, params }: Props) {
             </table>
           </div>
 
-          <AlarmSidebar
-            doc={doc}
-            alarm={selected}
-            onClose={() => replaceRoute('alarms', category)}
-          />
+          {alarmDetail === 'sidebar' && (
+            <AlarmSidebar
+              doc={doc}
+              alarm={selected}
+              onClose={() => replaceRoute('alarms', category)}
+            />
+          )}
         </div>
       )}
     </div>

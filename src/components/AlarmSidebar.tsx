@@ -6,7 +6,7 @@ import { formatCode } from '../lib/format'
 import { ALARM_RESET_ZH, composeZh, responseZh } from '../lib/zh'
 import { IconClose } from './icons'
 import { Expr } from './Expr'
-import { TraceFlow } from './TraceFlow'
+import { SignalTrace } from './SignalTrace'
 import { TruncScroll } from './TruncScroll'
 import { AlarmCategoryBadge } from './AlarmCategoryBadge'
 
@@ -98,12 +98,7 @@ export function AlarmSidebar({ doc, alarm, onClose }: Props) {
                 <h3>
                   信号溯源 <span className="en">Signal Trace</span>
                 </h3>
-                {trace.children.length > 0 && (
-                  <p className="relation-note">
-                    从上游输入与参数开始，向右逐级汇入，箭头最终指向本报警；悬停节点左侧的圆点查看计算表达式；可拖动、缩放或全屏查看。
-                  </p>
-                )}
-                <TraceFlow root={trace} doc={doc} compact />
+                <SignalTrace root={trace} doc={doc} compact />
               </section>
             )}
 

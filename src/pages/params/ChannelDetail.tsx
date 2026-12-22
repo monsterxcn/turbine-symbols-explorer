@@ -4,11 +4,20 @@ import { CHANNEL_GROUPS, channelDescription, channelZh } from '../../lib/channel
 import { channelGroup, channelGroupPrefix } from '../../lib/channelTypes'
 import { buildAlarmImpact, buildTrace } from '../../lib/trace'
 import { goto } from '../../lib/router'
-import { TraceFlow } from '../../components/TraceFlow'
+import { SignalTrace } from '../../components/SignalTrace'
 import { ImpactTree } from '../../components/ImpactTree'
 import { detailRows } from './detailRows'
 
-export function ChannelDetail({ doc, name, channel }: { doc: SymbolsDoc; name: string; channel: Channel }) {
+interface Props {
+  doc: SymbolsDoc
+  name: string
+  channel: Channel
+  /** 返回按钮的去处与说明；默认回到该变量所在的参数分组列表 */
+  onBack?: () => void
+  backLabel?: string
+}
+
+export function ChannelDetail({ doc, name, channel, onBack, backLabel }: Props) {
   const group = channelGroup(name)
   const meta = CHANNEL_GROUPS.find((item) => item.key === group)!
   const description = channelDescription(channel)
@@ -19,7 +28,11 @@ export function ChannelDetail({ doc, name, channel }: { doc: SymbolsDoc; name: s
   return (
     <div className="param-detail-wrap">
       <div className="param-detail-head">
-        <button className="param-back" onClick={() => goto('params', channelGroupPrefix(group))} aria-label={`返回${meta.zh}列表`}>
+        <button
+          className="param-back"
+          onClick={onBack ?? (() => goto('params', channelGroupPrefix(group)))}
+          aria-label={backLabel ?? `返回${meta.zh}列表`}
+        >
           ←
         </button>
         <span className={`tt-kind k-${group === 'input' || group === 'output' ? 'raw' : group === 'calcInput' || group === 'calcOutput' ? 'calc' : group}`}>
@@ -57,10 +70,7 @@ export function ChannelDetail({ doc, name, channel }: { doc: SymbolsDoc; name: s
       {alarmTrace && (
         <section className="param-relation-section">
           <h3>信号溯源 <span>Signal Trace</span></h3>
-          {alarmTrace.children.length > 0 && (
-            <p className="relation-note">从上游输入与参数开始，向右逐级汇入，箭头最终指向当前报警；节点左侧圆点为该变量的计算表达式，悬停查看；可拖动、缩放或全屏查看。</p>
-          )}
-          <TraceFlow root={alarmTrace} doc={doc} />
+          <SignalTrace root={alarmTrace} doc={doc} />
         </section>
       )}
       {impact && impact.children.length > 0 && (
