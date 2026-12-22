@@ -477,3 +477,22 @@ PR #1 合并（合并提交 bd4801d）后，用户指出报警逻辑页的“信
 共用；`SignalTrace` 用 `traceGraphModel` 转换后渲染，删除 `TraceFlow` 及其样式。保留的差别只有
 方向和初次定位（溯源图滚动到最右并垂直居中报警）。教训：用户说“和某处一致”或给了参考分支时，
 直接复用对应组件，不要另起一套视觉。
+
+2026-12-23：用户删除已合并的 feat/maintenance-tools、fix/signal-trace-graph 分支，并表示暂时直接在 main 上开发；
+随后要求新开分支 `chore/automation` 做自动化：此前提议的 GitHub Actions 自动检查、录波解码自动化测试，以及
+“收到新 PR 或新提交后自动部署预览环境，便于中国境内访问”，并询问已开通的阿里云 ESA 是否好用。
+
+调研 ESA「函数和 Pages」（2026-12）：控制台可导入 GitHub 仓库，生产分支（默认 main）自动构建部署，非生产分支
+只构建不部署，没有 Vercel 式的每个 PR 独立预览地址；项目默认测试域名需带 token 访问、60 分钟有效；
+每个项目只有 staging / production 两个环境，staging 需改 hosts 指向测试 IP；自定义域名必须是账号下 ESA 站点的
+子域名，选“中国内地”或“全球”加速需 ICP 备案；免费版每项目最多 5 个版本、最多 20 个项目、每天 10 万请求。
+因此方案为 GitHub Actions + esa-cli 1.0.14：main 推送部署到 `turbine-symbols` 项目，本仓库分支 PR 部署到共用的
+`turbine-symbols-pr` 项目（均为各自 production 环境，绑定子域名访问），PR 下维护一条带标记的预览评论；部署前用
+`scripts/esa-prune-versions.mjs`（与 esa-cli 相同的 OpenAPI 调用方式）删除未生效的旧版本，只保留最新 3 个；
+`--no-preview` 避免 token 进入日志；未配置 secrets 时跳过，fork PR 不部署。站点 base 为 `/symbols/`，
+`npm run build:esa` 把产物放到 `.esa/site/symbols/` 并生成根路径跳转页。
+
+测试：vitest 5，测试放在 `tests/`，由 `tsconfig.test.json` 纳入 `tsc -b`；合成 .flt 字节覆盖解码规则，
+`samples.test.ts` 在本机有样本目录时回归（1280 个：解析 1268、拒绝 12，与此前手工核对一致），CI 上跳过。
+故意破坏 signed 规则时 2 个用例失败，确认测试能发现回退。ESA 部署脚本只用假凭据验证到 API 返回
+`InvalidAccessKeyId.NotFound`，尚未用真实账号跑通，首次运行需检查日志。

@@ -1,0 +1,12 @@
+// 阿里云 ESA「函数和 Pages」项目配置：PR 与 main 提交的预览环境。
+// 部署由 .github/workflows/preview.yml 调用 esa-cli 完成，说明见 docs/preview-deploy.md。
+// 站点 base 为 /symbols/：npm run build:esa 把产物放到 .esa/site/symbols/，根路径跳转到 /symbols/。
+{
+  "name": "turbine-symbols-preview",
+  "description": "风机程序表解析 · PR 与提交预览",
+  "installCommand": "npm ci",
+  "buildCommand": "npm run build:esa",
+  "assets": {
+    "directory": "./.esa/site"
+  }
+}

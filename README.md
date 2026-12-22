@@ -19,7 +19,7 @@ npm run lint     # oxlint
 npm test         # vitest 单元测试（tests/）
 ```
 
-## 自动检查
+## 自动检查与预览部署
 
 - **CI**（`.github/workflows/ci.yml`）：每个 PR 和推送到 main 的提交依次运行 `npm run lint`、
   `npm run build`（含 `tsc -b` 类型检查，测试代码也在内）、`npm run verify:translations`、`npm test`。
@@ -27,6 +27,9 @@ npm test         # vitest 单元测试（tests/）
   尾部填充、拒绝条件）、`.dev` 地址索引与型号匹配。`tests/converter/samples.test.ts` 在本机存在
   `../observer-native/debug/各版本变频器网关SD卡文件根目录` 时对全部现场样本做回归（CI 上自动跳过，
   也可用环境变量 `FLT_SAMPLES_DIR` 指定样本目录）。
+- **预览部署**（`.github/workflows/preview.yml`）：推送到 main 与本仓库分支的 PR 自动构建并部署到
+  阿里云 ESA「函数和 Pages」，PR 下自动评论预览地址。需要先在阿里云与 GitHub 上做一次性配置，
+  步骤见 [docs/preview-deploy.md](docs/preview-deploy.md)；未配置凭据时该工作流自动跳过。
 
 ## 数据源
 
@@ -209,7 +212,8 @@ src/
   components/         应用外壳、数据源对话框、侧边栏、信号溯源与影响图（flow/ 共用视口与节点）
   styles/             按模块拆分的样式，由 index.css 按原层叠顺序导入
 tests/                vitest 单元测试（converter/：录波解码、.dev 索引与型号匹配、现场样本回归）
-.github/workflows/    ci.yml 自动检查
+.github/workflows/    ci.yml 自动检查；preview.yml 阿里云 ESA 预览部署
+scripts/              数据构建、翻译校验与 ESA 部署辅助脚本
 ```
 
 ## symbols.xml 解析要点

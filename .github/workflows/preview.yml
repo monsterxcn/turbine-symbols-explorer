@@ -1,0 +1,144 @@
+# 阿里云 ESA「函数和 Pages」预览部署，配置步骤见 docs/preview-deploy.md。
+#   - 推送到 main（或手动运行）：部署到 main 预览项目（默认 turbine-symbols），对应 vars.ESA_MAIN_URL
+#   - 本仓库分支发起的 PR：部署到 PR 预览项目（默认 turbine-symbols-pr），对应 vars.ESA_PR_URL，
+#     并在 PR 下维护一条预览评论。所有 PR 共用这一个预览环境，显示的是最近一次部署。
+# 未配置 secrets.ESA_ACCESS_KEY_ID / ESA_ACCESS_KEY_SECRET 时整个部署跳过，不算失败。
+# fork 发起的 PR 拿不到 secrets，也不部署。
+name: Preview (Alibaba Cloud ESA)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    # PR 只部署本仓库分支发起的（fork 拿不到 secrets）；push / 手动运行只认 main，避免其他分支覆盖 main 预览
+    if: >-
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
+      (github.event_name != 'pull_request' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - id: check
+        env:
+          HAS_ID: ${{ secrets.ESA_ACCESS_KEY_ID != '' }}
+          HAS_SECRET: ${{ secrets.ESA_ACCESS_KEY_SECRET != '' }}
+        run: |
+          if [ "$HAS_ID" = "true" ] && [ "$HAS_SECRET" = "true" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "未配置 ESA_ACCESS_KEY_ID / ESA_ACCESS_KEY_SECRET，跳过预览部署（配置方法见 docs/preview-deploy.md）。" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  deploy:
+    needs: gate
+    if: needs.gate.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
+    concurrency:
+      # 同一个预览项目的部署排队执行，不中途取消（避免留下半个版本）
+      group: esa-preview-${{ github.event_name == 'pull_request' && 'pr' || 'main' }}
+      cancel-in-progress: false
+    env:
+      ESA_PROJECT: ${{ github.event_name == 'pull_request' && (vars.ESA_PR_PROJECT || 'turbine-symbols-pr') || (vars.ESA_MAIN_PROJECT || 'turbine-symbols') }}
+      ESA_PR_URL: ${{ vars.ESA_PR_URL }}
+      ESA_MAIN_URL: ${{ vars.ESA_MAIN_URL }}
+      COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      ESA_TOOLS_DIR: .esa/tools
+      ESA_NO_UPDATE_CHECK: '1'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # PR 预览部署分支本身的最新提交，而不是与 main 的临时合并结果
+          ref: ${{ env.COMMIT_SHA }}
+          # 构建信息（关于页的提交数、首次提交时间）需要完整历史
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build site for ESA
+        run: npm run build:esa
+
+      - name: Install ESA CLI
+        run: npm install --prefix "$ESA_TOOLS_DIR" --no-save --no-audit --no-fund esa-cli@1.0.14 @alicloud/openapi-client@0.4.15
+
+      - name: Prune old ESA versions
+        env:
+          ESA_ACCESS_KEY_ID: ${{ secrets.ESA_ACCESS_KEY_ID }}
+          ESA_ACCESS_KEY_SECRET: ${{ secrets.ESA_ACCESS_KEY_SECRET }}
+          ESA_KEEP_VERSIONS: ${{ vars.ESA_KEEP_VERSIONS || '3' }}
+        run: node scripts/esa-prune-versions.mjs
+
+      - name: Deploy to ESA
+        id: deploy
+        env:
+          ESA_ACCESS_KEY_ID: ${{ secrets.ESA_ACCESS_KEY_ID }}
+          ESA_ACCESS_KEY_SECRET: ${{ secrets.ESA_ACCESS_KEY_SECRET }}
+        run: |
+          if [ -n "$PR_NUMBER" ]; then description="PR #$PR_NUMBER ${COMMIT_SHA:0:7}"; else description="main ${COMMIT_SHA:0:7}"; fi
+          # --no-preview：不在日志里输出带访问 token 的临时预览链接
+          "$ESA_TOOLS_DIR/node_modules/.bin/esa-cli" deploy \
+            --name "$ESA_PROJECT" \
+            --assets ./.esa/site \
+            --environment production \
+            --description "$description" \
+            --no-preview
+
+      - name: Report preview
+        if: always() && steps.deploy.outcome != 'skipped'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OUTCOME: ${{ steps.deploy.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ "$OUTCOME" = "success" ]; then status="✅ 已部署"; else status="❌ 部署失败，见运行日志"; fi
+          if [ -n "$PR_NUMBER" ]; then base_url="$ESA_PR_URL"; else base_url="$ESA_MAIN_URL"; fi
+          if [ -n "$base_url" ]; then
+            address="${base_url%/}/symbols/"
+          else
+            address="未配置访问地址（仓库变量 ESA_PR_URL / ESA_MAIN_URL），可在 ESA 控制台「函数和Pages → $ESA_PROJECT」查看"
+          fi
+          {
+            echo "<!-- esa-preview -->"
+            echo "### 预览环境（阿里云 ESA）"
+            echo ""
+            echo "| 项 | 值 |"
+            echo "| --- | --- |"
+            echo "| 状态 | $status |"
+            echo "| 地址 | $address |"
+            echo "| 提交 | \`${COMMIT_SHA:0:7}\` |"
+            echo "| ESA 项目 | \`$ESA_PROJECT\` |"
+            echo "| 运行日志 | $RUN_URL |"
+            if [ -n "$PR_NUMBER" ]; then
+              echo ""
+              echo "所有 PR 共用这一个预览环境，显示的是最近一次部署；其他 PR 有新提交后会被覆盖。"
+            fi
+          } > preview-comment.md
+          cat preview-comment.md >> "$GITHUB_STEP_SUMMARY"
+
+          if [ -n "$PR_NUMBER" ]; then
+            existing=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --paginate \
+              --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- esa-preview -->"))) | .id' | tail -n 1)
+            if [ -n "$existing" ]; then
+              gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$existing" -F body=@preview-comment.md > /dev/null
+            else
+              gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body-file preview-comment.md
+            fi
+          fi

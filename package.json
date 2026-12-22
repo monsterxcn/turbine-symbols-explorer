@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:esa": "vite build --outDir .esa/site/symbols --emptyOutDir && node scripts/esa-site.mjs",
     "lint": "oxlint",
     "verify:translations": "node scripts/verify-translations.mjs",
     "test": "vitest run",

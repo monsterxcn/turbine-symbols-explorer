@@ -10,6 +10,8 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+# 阿里云 ESA 预览部署的构建产物（npm run build:esa）
+.esa
 *.local
 
 # Editor directories and files
