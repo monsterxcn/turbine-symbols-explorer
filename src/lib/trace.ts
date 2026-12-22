@@ -204,3 +204,21 @@ export function buildAlarmImpact(doc: SymbolsDoc, rootName: string): ImpactNode 
 
   return build(rootName, new Set(), 0)
 }
+
+/**
+ * 把上游溯源树转换为影响图的节点模型，供信号溯源复用“报警影响路径”的图。
+ * 上游链路的表达式属于父节点（父节点用自己的表达式引用子节点），因此每个子节点的
+ * viaExpression 取父节点的表达式：连线上标注的始终是箭头所指下游变量的计算方式。
+ */
+export function traceGraphModel(node: TraceNode, viaExpression?: string): ImpactNode {
+  return {
+    name: node.name,
+    kind: node.kind,
+    channel: node.channel,
+    viaExpression,
+    companionInputs: [],
+    children: node.children.map((child) => traceGraphModel(child, node.expression)),
+    cycle: node.cycle,
+    truncated: node.truncated,
+  }
+}

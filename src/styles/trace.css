@@ -90,48 +90,6 @@
   color: var(--md-error);
 }
 
-/* ============ 信号溯源图（上游 → 报警，复用 params.css 中的因果图样式） ============ */
-.trace-flow.compact .impact-tree-wrap {
-  max-height: min(58vh, 540px);
-  padding: 6px 2px 6px;
-}
-
-/* 汇合点 → 节点的短箭头，比汇入连线略实 */
-.trace-junction-edge {
-  opacity: 0.9;
-}
-
-/* 节点下方的定值 / 地址说明：单行省略，悬停或聚焦时展开全文 */
-.trace-flow-meta {
-  position: absolute;
-  z-index: 2;
-  height: 16px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-size: 10px;
-  line-height: 16px;
-  color: var(--md-on-surface-variant);
-}
-
-.trace-flow-meta .tt-meta {
-  display: inline;
-  margin: 0;
-  font-size: 10px;
-}
-
-.trace-flow-meta:hover,
-.trace-flow-meta:focus-within {
-  z-index: 10;
-  height: auto;
-  white-space: normal;
-  padding: 3px 6px;
-  translate: -6px -3px;
-  border-radius: 6px;
-  background: var(--md-surface-container-high);
-  box-shadow: var(--md-shadow-2);
-}
-
 /* ============ 折叠式溯源树（系统配置“报警逻辑溯源布局 = 折叠式”） ============ */
 .trace-tree {
   font-size: 12px;

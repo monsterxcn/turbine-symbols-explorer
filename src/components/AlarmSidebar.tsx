@@ -98,7 +98,7 @@ export function AlarmSidebar({ doc, alarm, onClose }: Props) {
                 <h3>
                   信号溯源 <span className="en">Signal Trace</span>
                 </h3>
-                <SignalTrace root={trace} doc={doc} compact />
+                <SignalTrace root={trace} doc={doc} />
               </section>
             )}
 
