@@ -13,9 +13,18 @@
 ```bash
 npm install
 npm run dev      # 本地开发 http://localhost:5175
-npm run build    # 产物输出到 dist/（纯静态，可部署到任意静态托管）
+npm run build    # 类型检查 + 构建，产物输出到 dist/（纯静态，可部署到任意静态托管）
 npm run preview  # 预览生产构建
+npm run lint     # oxlint
+npm test         # vitest 单元测试（tests/）
 ```
+
+## 自动检查
+
+- **单元测试**（`tests/`）：变频器故障录波解码（`.flt` 头部、四种声明类型的 4 字节槽解码、Q 格式、
+  尾部填充、拒绝条件）、`.dev` 地址索引与型号匹配。`tests/converter/samples.test.ts` 在本机存在
+  `../observer-native/debug/各版本变频器网关SD卡文件根目录` 时对全部现场样本做回归（CI 上自动跳过，
+  也可用环境变量 `FLT_SAMPLES_DIR` 指定样本目录）。
 
 ## 数据源
 
@@ -197,6 +206,7 @@ src/
   pages/              各一级页面；pages/params/ 参数变量页模块，pages/tools/ 检修工具
   components/         应用外壳、数据源对话框、侧边栏、信号溯源与影响图（flow/ 共用视口与节点）
   styles/             按模块拆分的样式，由 index.css 按原层叠顺序导入
+tests/                vitest 单元测试（converter/：录波解码、.dev 索引与型号匹配、现场样本回归）
 ```
 
 ## symbols.xml 解析要点
