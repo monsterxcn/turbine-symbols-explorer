@@ -1,0 +1,10 @@
+// 阿里云 ESA「函数和 Pages」项目配置。部署由 .github/workflows/preview.yml 调用 esa-cli 完成，说明见 docs/preview-deploy.md：
+// 整站目录 .esa/site 由 scripts/esa-assemble.mjs 组装（main 在根路径，PR 每个提交在 /<提交短哈希>/），
+// 不使用 ESA 控制台的 GitHub 集成自动构建。
+{
+  "name": "turbine-symbols",
+  "description": "风机程序表解析 · main 与 PR 预览",
+  "assets": {
+    "directory": "./.esa/site"
+  }
+}

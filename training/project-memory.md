@@ -477,3 +477,32 @@ PR #1 合并（合并提交 bd4801d）后，用户指出报警逻辑页的“信
 共用；`SignalTrace` 用 `traceGraphModel` 转换后渲染，删除 `TraceFlow` 及其样式。保留的差别只有
 方向和初次定位（溯源图滚动到最右并垂直居中报警）。教训：用户说“和某处一致”或给了参考分支时，
 直接复用对应组件，不要另起一套视觉。
+
+2026-12-23：用户删除已合并的 feat/maintenance-tools、fix/signal-trace-graph 分支，并表示暂时直接在 main 上开发；
+随后要求新开分支 `chore/automation` 做自动化：此前提议的 GitHub Actions 自动检查、录波解码自动化测试，以及
+“收到新 PR 或新提交后自动部署预览环境，便于中国境内访问”，并询问已开通的阿里云 ESA 是否好用。
+
+调研 ESA「函数和 Pages」（2026-12）：控制台可导入 GitHub 仓库，生产分支（默认 main）自动构建部署，非生产分支
+只构建不部署，没有 Vercel 式的每个 PR 独立预览地址；项目默认测试域名需带 token 访问、60 分钟有效；
+每个项目只有 staging / production 两个环境，staging 需改 hosts 指向测试 IP；自定义域名必须是账号下 ESA 站点的
+子域名，选“中国内地”或“全球”加速需 ICP 备案；免费版每项目最多 5 个版本、最多 20 个项目、每天 10 万请求。
+因此方案为 GitHub Actions + esa-cli 1.0.14：最初用 main、PR 两个 ESA 项目（PR 共用一个预览，后部署的覆盖前一个）；
+用户随即要求一个子域名（symbols.<域名>）展示 main，PR 预览放到 `/<hash>/` 下以免互相覆盖，于是改为单个
+`turbine-symbols` 项目（production 环境）：main 用 `--base /` 构建放在根路径，PR 每个提交用 `--base /<短哈希>/`
+构建放在同名目录。ESA 每次部署上传整个目录且无法取回已部署内容，所以整站保存在 `esa-site` 分支（无父提交、
+强制推送）：取出 → `scripts/esa-assemble.mjs` 增量更新并按 `previews.json` 清理（关闭的 PR、每 PR 最新 3 个、
+总数 20）→ 删除未生效的旧版本 → 部署 → `--force-with-lease` 推回，冲突时重新组装部署（最多 3 次）。
+PR 下维护一条带标记的预览评论；`--no-preview` 避免 token 进入日志；未配置 secrets 时跳过，fork PR 不部署。
+注意预览与 main 同源，localStorage（含 AI 配置）共享。
+
+测试：vitest 5，测试放在 `tests/`，由 `tsconfig.test.json` 纳入 `tsc -b`；合成 .flt 字节覆盖解码规则，
+`samples.test.ts` 在本机有样本目录时回归（1280 个：解析 1268、拒绝 12，与此前手工核对一致），CI 上跳过。
+故意破坏 signed 规则时 2 个用例失败，确认测试能发现回退。ESA 部署脚本只用假凭据验证到 API 返回
+`InvalidAccessKeyId.NotFound`，尚未用真实账号跑通，首次运行需检查日志。
+
+同日用用户的 RAM 凭据在本机实测（凭据由用户在终端写入被忽略的临时文件，测试后删除，未进入对话）：用户的 ESA
+站点是一个子域名本身（CNAME 接入、全球加速、DNS 在第三方服务商）。esa-cli 1.0.14 用环境变量凭据非交互部署成功，
+首次部署自动创建 `turbine-symbols` 项目；清理脚本在项目不存在时正确跳过。`esa-cli domain add` 生成一条
+A/AAAA、业务为函数的记录（`ListRecords` 不返回，`GetRecord` 可见），带 `<域名>.a2.initah.com` 形式的 CNAME 目标，
+需要用户在 DNS 服务商处添加 CNAME；HTTPS 需另行申请边缘证书。指定内地边缘节点 IP 请求时，根路径与 `/<哈希>/`
+下的页面、JS/CSS、程序表 XML 均返回 200，未知路径 404。GitHub 工作流本身仍未运行过。

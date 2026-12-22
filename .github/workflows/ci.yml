@@ -1,0 +1,43 @@
+# 每个 PR 和推送到 main 的提交都跑一遍：lint、类型检查与构建、翻译校验、单元测试。
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # vite.config.ts 构建时用 git rev-list --count 等注入版本信息，浅克隆会得到错误的提交数
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Lint (oxlint)
+        run: npm run lint
+
+      - name: Type check and build
+        run: npm run build
+
+      - name: Verify translations
+        run: npm run verify:translations
+
+      - name: Unit tests
+        run: npm test
