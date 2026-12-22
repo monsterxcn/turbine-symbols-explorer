@@ -499,3 +499,10 @@ PR 下维护一条带标记的预览评论；`--no-preview` 避免 token 进入�
 `samples.test.ts` 在本机有样本目录时回归（1280 个：解析 1268、拒绝 12，与此前手工核对一致），CI 上跳过。
 故意破坏 signed 规则时 2 个用例失败，确认测试能发现回退。ESA 部署脚本只用假凭据验证到 API 返回
 `InvalidAccessKeyId.NotFound`，尚未用真实账号跑通，首次运行需检查日志。
+
+同日用用户的 RAM 凭据在本机实测（凭据由用户在终端写入被忽略的临时文件，测试后删除，未进入对话）：用户的 ESA
+站点是一个子域名本身（CNAME 接入、全球加速、DNS 在第三方服务商）。esa-cli 1.0.14 用环境变量凭据非交互部署成功，
+首次部署自动创建 `turbine-symbols` 项目；清理脚本在项目不存在时正确跳过。`esa-cli domain add` 生成一条
+A/AAAA、业务为函数的记录（`ListRecords` 不返回，`GetRecord` 可见），带 `<域名>.a2.initah.com` 形式的 CNAME 目标，
+需要用户在 DNS 服务商处添加 CNAME；HTTPS 需另行申请边缘证书。指定内地边缘节点 IP 请求时，根路径与 `/<哈希>/`
+下的页面、JS/CSS、程序表 XML 均返回 200，未知路径 404。GitHub 工作流本身仍未运行过。

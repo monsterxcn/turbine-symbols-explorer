@@ -50,8 +50,14 @@ ESA 每次部署都要上传整个静态目录，而且无法从 ESA 取回已�
    或规则集，不要把 `esa-site` 包含进去，工作流需要强制推送它。
 6. **首次部署**：在 Actions 页选择 “Preview (Alibaba Cloud ESA)” → Run workflow（分支选 main），会自动创建
    ESA 项目和 `esa-site` 分支。
-7. **绑定域名**：ESA 控制台 → 边缘计算和 AI → 函数和Pages → 进入项目 → 域名，添加第 4 步里的子域名
-   （必须是该 ESA 站点下的子域名）。
+7. **绑定域名**：ESA 控制台 → 边缘计算和 AI → 函数和Pages → 进入项目 → 域名，添加第 4 步里的域名
+   （必须是该 ESA 站点本身或其下的子域名）；也可以在仓库目录里运行 `esa-cli domain add <域名>`
+   （项目名取自 `esa.jsonc`）。
+8. **CNAME 接入的站点还要改 DNS**：绑定后 ESA 会为该域名生成一条记录（类型 A/AAAA、业务为函数，
+   `ListRecords` 里看不到，要在控制台的记录详情或 `GetRecord` 里看），其中给出 CNAME 目标，形如
+   `<域名>.a2.initah.com`。到域名的 DNS 服务商处把该主机记录设为 CNAME 指向它。NS 接入的站点不需要这一步。
+9. **HTTPS 证书**：ESA 控制台 → 站点 → SSL/TLS → 边缘证书，为该域名申请免费证书（需要上一步的 CNAME 已生效）
+   或上传自己的证书。证书生效前只能用 http 访问。
 
 ## 额度与限制（免费版，以控制台为准）
 
