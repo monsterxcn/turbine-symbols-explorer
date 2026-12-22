@@ -87,7 +87,7 @@ function parseInteger(value: string, radix: 10 | 16): number {
   return Number.parseInt(radix === 16 ? text.slice(2) : text, radix)
 }
 
-/** 解析 .dev 文本；保留重名或重地址的条目（查找时取首个，与 Observer 一致） */
+/** 解析 .dev 文本；保留重名或重地址的条目，录波按 definitionsByAddress 的规则取用 */
 export function parseDeviceDefinition(source: string, name = 'device.dev'): DeviceDefinition {
   const metadata: Record<string, string> = {}
   const items: DeviceItem[] = []
@@ -123,29 +123,38 @@ export function parseDeviceDefinition(source: string, name = 'device.dev'): Devi
   return { metadata, items }
 }
 
-/** 录波解码用的地址索引：变量优先于参数，重复地址取首个（同 _fault_definitions） */
-export interface FaultDefinitions {
-  analog: Map<number, DeviceItem>
-  digital: Map<string, DeviceItem>
+/**
+ * 录波解码用的地址索引（与 codex/evidence-diagnostics 分支 observer.ts 的 byAddress 规则一致）：
+ * .flt 头只记录字地址、没有位号，所以某地址有且只有一个完整字定义（非 bit）时用它；
+ * 没有字定义、且只有一个独立 bit 定义时才映射该 bit；多个字定义或多个 bit 别名无法唯一确定，不映射。
+ */
+export function definitionsByAddress(definition: DeviceDefinition | null | undefined): Map<number, DeviceItem> {
+  const grouped = new Map<number, DeviceItem[]>()
+  for (const item of definition?.items ?? []) {
+    const list = grouped.get(item.address)
+    if (list) list.push(item)
+    else grouped.set(item.address, [item])
+  }
+  const result = new Map<number, DeviceItem>()
+  for (const [address, items] of grouped) {
+    const words = items.filter((item) => item.type !== 'bit')
+    const canonical = words.length === 1 ? words[0] : words.length === 0 && items.length === 1 ? items[0] : undefined
+    if (canonical) result.set(address, canonical)
+  }
+  return result
 }
 
-export const digitalKey = (address: number, bit: number) => `${address}.${bit}`
+const identity = (item: DeviceItem | undefined) =>
+  item ? JSON.stringify([item.section, item.name, item.hint ?? '', item.unit ?? '', item.qbit, item.type]) : ''
 
-export function faultDefinitions(definition: DeviceDefinition | null | undefined): FaultDefinitions {
-  const analog = new Map<number, DeviceItem>()
-  const digital = new Map<string, DeviceItem>()
-  if (!definition) return { analog, digital }
-  const ordered = [
-    ...definition.items.filter((item) => item.section === 'var'),
-    ...definition.items.filter((item) => item.section === 'par'),
-  ]
-  for (const item of ordered) {
-    if (item.type === 'bit') {
-      const key = digitalKey(item.address, item.qbit)
-      if (!digital.has(key)) digital.set(key, item)
-    } else if (!analog.has(item.address)) {
-      analog.set(item.address, item)
-    }
-  }
-  return { analog, digital }
+/**
+ * 同一设备 ID 的多份 .dev（如 V2.3.1b 与 V2.4.1 都是 afe_v2.0 / inu_v2.0）在录波实际地址上的分歧：
+ * 返回定义不一致（名称、说明、单位、Q 格式、类型任一不同，或一方未定义）的地址；地址 0 不参与比较。
+ */
+export function differingAddresses(indexes: Map<number, DeviceItem>[], addresses: number[]): number[] {
+  if (indexes.length < 2) return []
+  return [...new Set(addresses.filter((address) => address !== 0))].filter((address) => {
+    const first = identity(indexes[0].get(address))
+    return indexes.some((index) => identity(index.get(address)) !== first)
+  })
 }

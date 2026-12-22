@@ -2,14 +2,18 @@
 import type { DiagnosisEvidence } from '../diagnosis'
 import { formatFaultCode, formatTimestamp, type FltRecord } from './flt'
 import { SIDE_LABEL, type ConverterProfile, type FaultLookup, type ManualInfo } from './faultCodes'
-import { channelStats, formatSample } from './stats'
+import { channelStats, formatMs, formatSample } from './stats'
 
 interface Context {
   fileName: string
   station?: string
   profile?: ConverterProfile | null
+  /** 录波设备 ID 对应的全部候选型号 */
+  candidates?: ConverterProfile[]
   lookup: FaultLookup | null
   manual?: ManualInfo
+  /** 是否已按 .dev 换算为工程值 */
+  decoded: boolean
 }
 
 /** 故障代码、手册条目与录波摘要（每通道触发前后的统计、数字量跳变） */
@@ -22,7 +26,11 @@ export function faultRecordingEvidence(record: FltRecord, context: Context): Dia
       title: `${side.zh} ${formatFaultCode(record.code)}`,
       text: [
         `龙源变频器 ${side.zh}（${side.en}）报故障代码 ${code}。`,
-        context.profile ? `型号：${context.profile.label}（Observer ${context.profile.release}）。` : `型号未知，录波设备名 ${record.device}。`,
+        context.profile
+          ? `型号：${context.profile.label}（Observer ${context.profile.release}）。`
+          : context.candidates && context.candidates.length > 1
+            ? `型号未确认：设备 ID ${record.device} 同时属于 ${context.candidates.map((profile) => profile.label).join('、')}。`
+            : `型号未知，录波设备 ID ${record.device}。`,
         '说明：以下资料来自检修工具的变频器故障录波，与 symbols 主控程序表没有直接的变量对应关系。',
       ].join('\n'),
     },
@@ -45,10 +53,16 @@ export function faultRecordingEvidence(record: FltRecord, context: Context): Dia
   }
 
   const trigger = record.triggerIndex
+  const period = record.samplePeriodMs
+  const relative = (index: number) => `${index >= trigger ? '+' : ''}${formatMs((index - trigger) * period)} ms`
   const lines = [
     `文件：${context.fileName}${context.station ? `（站号 ${context.station}）` : ''}`,
-    `录波时间 ${formatTimestamp(record.timestamp)}；设备 ${record.device}；${record.width} 位；${record.points} 点；触发点为第 ${trigger} 点；采样分频 ${record.sampleDivider}（时间轴以采样点计）。`,
-    '模拟量（单位；触发前均值 / 触发点值 / 触发后最小~最大 / 全程最小~最大）：',
+    `录波时间 ${formatTimestamp(record.timestamp)}；设备 ID ${record.device}；${record.points} 点，采样周期 ${formatMs(period)} ms（分频 ${record.sampleDivider}）；` +
+      `触发点为第 ${trigger} 点（触发前 ${formatMs(trigger * period)} ms，触发后 ${formatMs((record.points - 1 - trigger) * period)} ms）。`,
+    context.decoded
+      ? '数值已按设备定义（.dev）的类型与 Q 格式换算为工程值。'
+      : '未按设备定义换算：通道以地址命名，数值为录波槽内的原始值，不能直接当作物理量。',
+    '通道（单位；触发前均值 / 触发点值 / 触发后最小~最大 / 全程最小~最大）：',
   ]
   for (const channel of record.channels) {
     const s = channelStats(channel, trigger)
@@ -56,7 +70,7 @@ export function faultRecordingEvidence(record: FltRecord, context: Context): Dia
     if (channel.kind === 'digital') {
       const first = s.transitions[0]
       lines.push(
-        `- [数字量] ${name}：触发点值 ${s.atTrigger}，跳变 ${s.transitions.length} 次${first !== undefined ? `，首次在相对触发点 ${first - trigger >= 0 ? '+' : ''}${first - trigger} 点` : ''}`,
+        `- [开关量] ${name}：触发点值 ${s.atTrigger}，跳变 ${s.transitions.length} 次${first !== undefined ? `，首次在相对触发点 ${relative(first)}` : ''}`,
       )
       continue
     }

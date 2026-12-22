@@ -1,6 +1,9 @@
 /** 录波通道的数值统计与格式化（波形视图与 AI 诊断上下文共用） */
 import type { FltChannel } from './flt'
 
+/** 毫秒数显示：去掉浮点误差，最多 3 位小数 */
+export const formatMs = (value: number) => String(Number(value.toFixed(3)))
+
 /** 与 Observer 一致的数值显示：整数原样，大数 6 位有效数字，其余最多 3 位小数 */
 export function formatSample(value: number | undefined | null): string {
   if (value === undefined || value === null || !Number.isFinite(value)) return ''
@@ -26,8 +29,9 @@ export interface ChannelStats {
   transitions: number[]
 }
 
-export function channelStats(channel: FltChannel, triggerIndex: number): ChannelStats {
-  const s = channel.samples
+/** 默认统计工程值；传入 channel.raw 可统计原始值 */
+export function channelStats(channel: FltChannel, triggerIndex: number, values = channel.samples): ChannelStats {
+  const s = values
   const n = s.length
   const trigger = Math.min(Math.max(0, triggerIndex), n - 1)
   let min = Infinity
@@ -61,12 +65,12 @@ export function channelStats(channel: FltChannel, triggerIndex: number): Channel
   }
 }
 
-/** 最接近 span / targetTicks 的 1/2/5 序列刻度步长（不小于 1 个采样点） */
-export function niceStep(span: number, targetTicks: number): number {
-  if (!(span > 0) || !Number.isFinite(span)) return 1
+/** 最接近 span / targetTicks 的 1/2/5 序列刻度步长，不小于 minimum（如一个采样周期） */
+export function niceStep(span: number, targetTicks: number, minimum = 1): number {
+  if (!(span > 0) || !Number.isFinite(span)) return minimum
   const raw = span / Math.max(1, targetTicks)
   const power = 10 ** Math.floor(Math.log10(raw))
   const unit = raw / power
   const nice = unit < 1.5 ? 1 : unit < 3.5 ? 2 : unit < 7.5 ? 5 : 10
-  return Math.max(1, nice * power)
+  return Math.max(minimum, nice * power)
 }

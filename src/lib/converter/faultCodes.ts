@@ -16,7 +16,11 @@ export interface ConverterProfile {
   revision: string
 }
 
-/** 四种 Observer 型号；同名设备（afe_v2.0 / inu_v2.0）分属二期、三期 2MW，需要人工选择 */
+/**
+ * 四种 Observer 型号及其 .dev 修订号。录波设备 ID 只含修订号：v3.15、v3.20 各对应一种型号，
+ * afe_v2.0 / inu_v2.0 同时属于二期技改（V2.4.1）与三期（V2.3.1b），两份 .dev 在部分地址上的 Q 格式、
+ * 类型不同，型号无法从文件判断，需要人工选择。
+ */
 export const CONVERTER_PROFILES: ConverterProfile[] = [
   { key: 'phase2-2mw', label: '龙源电气二代2MW变频器技改', release: 'V2.4.1', folder: 'ObserverV2.4.1', revision: '2.0' },
   { key: 'phase3-2mw', label: '龙源电气三代2MW变频器', release: 'V2.3.1b', folder: 'ObserverV2.3.1b', revision: '2.0' },
@@ -29,12 +33,10 @@ export const SIDE_LABEL: Record<ConverterSide, { zh: string; en: string }> = {
   inu: { zh: '机侧', en: 'INU · Rotor side' },
 }
 
-/** 录波头部设备名对应的候选型号；只有 afe / inu 时型号无法从文件判断，返回全部 */
+/** 录波设备 ID（如 inu_v2.0）对应的候选型号；不认识的设备 ID 返回空列表 */
 export function profilesFor(device: string): ConverterProfile[] {
-  const description = device.toLowerCase()
-  if (description === 'afe' || description === 'inu') return CONVERTER_PROFILES
-  const side = description.startsWith('inu_') ? 'inu' : 'afe'
-  return CONVERTER_PROFILES.filter((profile) => description === `${side}_v${profile.revision}`)
+  const revision = /^(?:afe|inu)_v(\d+\.\d+)$/i.exec(device)?.[1]
+  return revision ? CONVERTER_PROFILES.filter((profile) => profile.revision === revision) : []
 }
 
 export interface ManualInfo {

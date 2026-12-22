@@ -55,7 +55,7 @@ export async function intakeFiles(
     known.add(id)
     const item: RecordingFile = { id, file, path, station: parseFltFileName(file.name).station }
     try {
-      item.header = readFltHeader(await file.slice(0, FLT_HEADER_PROBE_BYTES).arrayBuffer(), file.name)
+      item.header = readFltHeader(await file.slice(0, FLT_HEADER_PROBE_BYTES).arrayBuffer(), file.name, file.size)
     } catch (error) {
       item.error = error instanceof Error ? error.message : String(error)
     }
@@ -111,11 +111,15 @@ function readChoices(): Record<string, string> {
   }
 }
 
-/** 录波设备名对应的型号：用户选过的优先，否则取第一个候选；无候选（未知设备）返回 null */
+/**
+ * 录波设备 ID 对应的型号：只有一个候选时直接用；多个候选（v2.0）时只认用户选过的，
+ * 没选过返回 null，不按顺序替用户猜（同参考分支 resolveObserverProfile）。
+ */
 export function chosenProfile(device: string): string | null {
   const candidates = profilesFor(device)
+  if (candidates.length === 1) return candidates[0].key
   const chosen = readChoices()[device.toLowerCase()]
-  return candidates.find((profile) => profile.key === chosen)?.key ?? candidates[0]?.key ?? null
+  return candidates.find((profile) => profile.key === chosen)?.key ?? null
 }
 
 export function rememberProfile(device: string, profileKey: string) {

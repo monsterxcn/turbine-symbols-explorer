@@ -32,7 +32,7 @@ export function FaultCodeCard({ side, code, lookup, book, manualKey }: Props) {
               出处：《{manual?.title ?? lookup.manual}》{manual?.revision ? ` ${manual.revision}` : ''}
               {!lookup.exact && (
                 <span className="fc-warn">
-                  {expected ? `当前型号对应的《${expected.title}》未收录此代码，` : '型号未知，'}以上为其他手册中的同号条目，仅供参考
+                  {expected ? `当前型号对应的《${expected.title}》未收录此代码，` : '未确定型号，'}以上为其他手册中的同号条目，仅供参考
                 </span>
               )}
             </p>
